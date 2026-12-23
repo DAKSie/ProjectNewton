@@ -1,3 +1,4 @@
+import collisionArt from '@/assets/art/collision.svg?raw'
 import { createCanvas2DRenderer, fitWorld } from '@/features/simulations/engine/canvas2d'
 import {
   bounceWalls,
@@ -159,6 +160,42 @@ export default defineSimulation<ReactionState, ReactionParams>({
   isFinished: (state) =>
     count(state.particles, KIND_A) === 0 || count(state.particles, KIND_B) === 0,
 
+  missions: [
+    // Thresholds come from measured runs: at the default settings 10 s gives
+    // 9–19 molecules; hot with no barrier gives 21+. (See simulations.test.ts.)
+    {
+      id: 'fast',
+      title: 'Speed it up: make 20 AB molecules in 10 seconds',
+      hint: 'Hotter particles crash harder. Raise the temperature and lower the activation energy.',
+      check: (s, _p, ctx) => s.reacted >= 20 && ctx.time <= 10,
+    },
+    {
+      id: 'stop',
+      title: 'Stop the reaction: nothing reacts for 10 seconds',
+      hint: 'Make crashes gentle (low temperature) and the barrier high (big activation energy).',
+      check: (s, _p, ctx) => ctx.time >= 10 && s.reacted === 0,
+    },
+    {
+      id: 'catalyst',
+      title: 'Be a catalyst: make 15 molecules in 10 s at only 200 K',
+      hint: 'A catalyst lowers the energy barrier. Keep it cold, but drag the activation energy down.',
+      check: (s, p, ctx) => p.temperature <= 200 && s.reacted >= 15 && ctx.time <= 10,
+    },
+  ],
+
+  intro: {
+    art: collisionArt,
+    hook: 'Make particles crash and react!',
+    steps: [
+      {
+        target: 'param:temperature',
+        text: 'Heat makes particles faster — and their crashes harder.',
+        doIt: true,
+      },
+      { target: 'stage', text: 'Red A and blue B that crash hard enough join into purple AB.' },
+    ],
+  },
+
   createRenderer: createCanvas2DRenderer<ReactionState, ReactionParams>({
     draw(ctx, view, state) {
       const fit = fitWorld(view, WORLD_W, WORLD_H, 28)
@@ -178,7 +215,7 @@ export default defineSimulation<ReactionState, ReactionParams>({
 
       const nA = count(state.particles, KIND_A)
       const nB = count(state.particles, KIND_B)
-      ctx.font = '600 13px Inter, sans-serif'
+      ctx.font = '600 13px Andika, sans-serif'
       ctx.textAlign = 'left'
       ctx.fillStyle = COLORS[KIND_A]!
       ctx.fillText(`A: ${nA}`, fit.toX(0), fit.toY(WORLD_H) - 12)

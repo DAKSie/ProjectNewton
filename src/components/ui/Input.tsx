@@ -19,7 +19,7 @@ export function Input({ label, hint, error, icon, className, id, ...props }: Inp
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
       {label && (
-        <label htmlFor={inputId} className="text-caption text-ink font-medium">
+        <label htmlFor={inputId} className="text-caption text-ink font-bold">
           {label}
         </label>
       )}
@@ -34,7 +34,7 @@ export function Input({ label, hint, error, icon, className, id, ...props }: Inp
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
           className={cn(
-            'glass rounded-field text-body placeholder:text-ink-faint h-11 w-full px-4 transition-shadow outline-none',
+            'border-line bg-surface-raised rounded-field text-body placeholder:text-ink-faint focus:shadow-brutal-sm h-12 w-full border-2 px-4 transition-shadow outline-none',
             'focus:border-accent/50 focus:ring-accent/20 focus:ring-4',
             icon && 'pl-10',
             error && 'border-danger/60 focus:border-danger/60 focus:ring-danger/15',

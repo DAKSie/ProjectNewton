@@ -44,7 +44,7 @@ export function Tooltip({ content, side = 'top', children, className }: TooltipP
             exit={{ opacity: 0, scale: 0.96 }}
             transition={{ duration: 0.12 }}
             className={cn(
-              'bg-ink text-surface text-caption pointer-events-none absolute z-50 w-max max-w-56 rounded-lg px-2.5 py-1.5 font-medium shadow-lg',
+              'bg-ink text-surface text-caption rounded-field shadow-brutal-sm pointer-events-none absolute z-50 w-max max-w-56 px-2.5 py-1.5 font-bold',
               positions[side],
             )}
           >

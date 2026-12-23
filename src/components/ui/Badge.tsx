@@ -4,13 +4,14 @@ import { cn } from '@/lib/utils'
 
 export type BadgeVariant = 'neutral' | 'accent' | 'success' | 'warning' | 'danger' | 'outline'
 
+/* Soft fills always carry ink text — the fill, not the text, carries the meaning. */
 const variants: Record<BadgeVariant, string> = {
-  neutral: 'bg-ink/5 text-ink-muted dark:bg-ink/10',
-  accent: 'bg-accent-soft text-accent',
-  success: 'bg-success-soft text-success',
-  warning: 'bg-warning-soft text-warning',
-  danger: 'bg-danger-soft text-danger',
-  outline: 'border-line text-ink-muted border',
+  neutral: 'bg-surface text-ink',
+  accent: 'bg-accent-soft text-ink',
+  success: 'bg-success-soft text-ink',
+  warning: 'bg-warning-soft text-ink',
+  danger: 'bg-danger-soft text-ink',
+  outline: 'bg-surface-raised text-ink',
 }
 
 interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
@@ -29,7 +30,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        'text-overline inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 uppercase',
+        'text-overline border-line inline-flex items-center gap-1.5 rounded-full border-2 px-2.5 py-0.5 whitespace-nowrap uppercase',
         variants[variant],
         className,
       )}

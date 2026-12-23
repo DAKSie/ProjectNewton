@@ -1,60 +1,90 @@
-import { motion } from 'framer-motion'
 import { SearchX } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
+import { SimulationCard } from '@/components/lab'
 import { Reveal, SearchInput } from '@/components/ui'
+import { simulations } from '@/features/simulations/registry'
 import { SubjectCard } from '@/features/subjects/components/SubjectCard'
-import { subjects } from '@/features/subjects/data/subjects'
+import { getSubject, subjects } from '@/features/subjects/data/subjects'
 
-/** Subject browser: searchable grid of every subject in the catalog. */
+const includes = (text: string, q: string) => text.toLowerCase().includes(q)
+
+/** "Choose a world": the four subjects as big tiles, plus search across every level. */
 export default function SubjectsPage() {
   const [query, setQuery] = useState('')
+  const q = query.trim().toLowerCase()
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    if (!q) return subjects
-    return subjects.filter(
-      (s) =>
-        s.name.toLowerCase().includes(q) ||
-        s.tagline.toLowerCase().includes(q) ||
-        s.topics.some((t) => t.toLowerCase().includes(q)),
+  const matchedSims = useMemo(
+    () =>
+      q
+        ? simulations.filter(
+            (s) =>
+              includes(s.title, q) ||
+              includes(s.summary, q) ||
+              includes(getSubject(s.subjectId)?.name ?? '', q),
+          )
+        : [],
+    [q],
+  )
+
+  const card = (sim: (typeof simulations)[number]) => {
+    const subject = getSubject(sim.subjectId)
+    if (!subject) return null
+    return (
+      <li key={sim.id}>
+        <SimulationCard
+          id={sim.id}
+          title={sim.title}
+          summary={sim.summary}
+          subject={subject}
+          difficulty={sim.difficulty}
+          to={`/subjects/${subject.id}/simulations/${sim.id}`}
+        />
+      </li>
     )
-  }, [query])
+  }
 
   return (
-    <div className="container-page">
+    <div className="container-page pt-6 pb-12">
       <Reveal>
-        <div className="mb-10 max-w-2xl">
-          <h1 className="text-headline mb-3">Browse subjects</h1>
-          <p className="text-ink-muted mb-8 text-lg">
-            Pick a discipline and start experimenting. Search by subject or topic — try
-            &ldquo;optics&rdquo; or &ldquo;genetics&rdquo;.
-          </p>
-          <SearchInput
-            value={query}
-            onChange={setQuery}
-            placeholder="Search subjects and topics…"
-            className="max-w-md"
-          />
-        </div>
+        <h1 className="text-headline mb-2 sm:text-5xl">Choose a world</h1>
+        <p className="text-ink-muted mb-6 font-bold">
+          Each world has levels. Win stars by finishing missions!
+        </p>
       </Reveal>
 
-      {filtered.length > 0 ? (
-        <motion.div layout className="grid gap-5 pb-8 sm:grid-cols-2">
-          {filtered.map((subject, i) => (
-            <Reveal key={subject.id} delay={i * 0.06}>
+      {!q && (
+        <ul className="mb-10 grid grid-cols-2 gap-4 sm:gap-6 [&>li:last-child:nth-child(odd)]:col-span-2">
+          {subjects.map((subject) => (
+            <li key={subject.id}>
               <SubjectCard subject={subject} />
-            </Reveal>
+            </li>
           ))}
-        </motion.div>
-      ) : (
-        <div className="glass flex flex-col items-center gap-3 rounded-3xl px-6 py-16 text-center">
-          <SearchX className="text-ink-faint size-8" />
-          <p className="font-medium">No subjects match “{query}”</p>
-          <p className="text-ink-muted text-sm">
-            Try a broader term like “physics” or a topic like “ecology”.
-          </p>
-        </div>
+        </ul>
+      )}
+
+      <SearchInput
+        value={query}
+        onChange={setQuery}
+        placeholder="Find a level… try “pendulum”"
+        className="mb-6 max-w-lg"
+      />
+
+      {q && matchedSims.length > 0 && (
+        <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{matchedSims.map(card)}</ul>
+      )}
+
+      {/* Never a dead end: a miss still offers something to play. */}
+      {q && matchedSims.length === 0 && (
+        <>
+          <div className="brutal rounded-card mb-6 flex items-center gap-3 p-4">
+            <SearchX className="size-7 shrink-0" />
+            <p className="font-bold">No level called “{query}” yet. How about one of these?</p>
+          </div>
+          <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {simulations.slice(0, 3).map(card)}
+          </ul>
+        </>
       )}
     </div>
   )

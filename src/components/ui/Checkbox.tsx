@@ -27,7 +27,9 @@ export function Checkbox({
     <label
       htmlFor={id}
       className={cn(
-        'group flex cursor-pointer items-start gap-3',
+        // One big tile, like the radio options: easy to hit on a phone.
+        'group border-line rounded-field bg-surface-raised hover:bg-accent-soft flex min-h-14 cursor-pointer items-center gap-3 border-2 px-3 py-2',
+        'has-[:focus-visible]:outline-accent has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2',
         disabled && 'pointer-events-none opacity-50',
         className,
       )}
@@ -44,11 +46,8 @@ export function Checkbox({
       <span
         aria-hidden
         className={cn(
-          'mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md border transition-all duration-200',
-          'peer-focus-visible:outline-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2',
-          checked
-            ? 'bg-accent border-accent text-white'
-            : 'border-line bg-surface-raised group-hover:border-ink-faint',
+          'border-line flex size-7 shrink-0 items-center justify-center rounded-md border-2 transition-colors',
+          checked ? 'bg-accent text-surface' : 'bg-surface-raised',
         )}
       >
         <motion.span
@@ -56,11 +55,11 @@ export function Checkbox({
           animate={{ scale: checked ? 1 : 0, opacity: checked ? 1 : 0 }}
           transition={{ duration: 0.15 }}
         >
-          <Check className="size-3.5" strokeWidth={3} />
+          <Check className="size-4" strokeWidth={3.5} />
         </motion.span>
       </span>
       <span className="flex flex-col gap-0.5">
-        <span className="text-body leading-tight font-medium">{label}</span>
+        <span className="text-body leading-tight font-bold">{label}</span>
         {description && <span className="text-caption text-ink-muted">{description}</span>}
       </span>
     </label>

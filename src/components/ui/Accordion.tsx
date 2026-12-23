@@ -36,7 +36,7 @@ export function Accordion({
   }
 
   return (
-    <div className={cn('divide-line/60 rounded-card glass divide-y', className)}>
+    <div className={cn('divide-line rounded-card brutal divide-y-2', className)}>
       {items.map((item) => {
         const isOpen = open.includes(item.id)
         return (
@@ -45,7 +45,7 @@ export function Accordion({
               type="button"
               onClick={() => toggle(item.id)}
               aria-expanded={isOpen}
-              className="focus-ring text-body flex w-full items-center justify-between gap-4 px-5 py-4 text-left font-medium transition-colors"
+              className="focus-ring text-body hover:bg-accent-soft flex w-full items-center justify-between gap-4 px-5 py-4 text-left font-bold transition-colors"
             >
               {item.title}
               <motion.span

@@ -1,9 +1,19 @@
+import bladderArt from '@/assets/art/organ-bladder.svg?raw'
+import heartArt from '@/assets/art/organ-heart-organ.svg?raw'
+import intestineArt from '@/assets/art/organ-intestine.svg?raw'
+import kidneysArt from '@/assets/art/organ-kidneys.svg?raw'
+import liverArt from '@/assets/art/organ-liver.svg?raw'
+import lungsArt from '@/assets/art/organ-lungs.svg?raw'
+import stomachArt from '@/assets/art/organ-stomach.svg?raw'
+import brainArt from '@/assets/art/brain.svg?raw'
+import anatomicalHeartArt from '@/assets/art/anatomical-heart.svg?raw'
 import { createSvgRenderer, type SvgPart } from '@/features/simulations/engine/svg'
 import { defineSimulation } from '@/features/simulations/engine/types'
 
 /*
- * Human Anatomy — a front-view body with the major organs, each labelled on
- * hover. The heart pulses at the rate set by the slider and the lungs breathe,
+ * Human Anatomy — a front-view body with the major organs in their real
+ * places (heart left of centre, liver on the body's right, stomach on the
+ * left, kidneys low at the back), each labelled when pressed. The heart pulses at the rate set by the slider and the lungs breathe,
  * so the diagram reads as a living body rather than a static poster.
  */
 
@@ -101,120 +111,136 @@ export default defineSimulation<AnatomyState, AnatomyParams>({
   init: () => ({ alive: true }),
   step: (state) => state,
 
+  missions: [
+    {
+      id: 'heart',
+      title: 'Find the organ that pumps your blood',
+      hint: 'It sits in your chest, a little to the left, and it beats!',
+      check: (_s, _p, ctx) => ctx.selected === 'heart',
+    },
+    {
+      id: 'stomach',
+      title: 'Find where food gets mixed with acid',
+      hint: 'Look just under the ribs on the body’s left side.',
+      check: (_s, _p, ctx) => ctx.selected === 'stomach',
+    },
+    {
+      id: 'kidneys',
+      title: 'Find the two organs that clean your blood',
+      hint: 'They are shaped like beans, low in your back — one on each side.',
+      check: (_s, _p, ctx) => ctx.selected === 'kidneys',
+    },
+  ],
+
+  intro: {
+    art: anatomicalHeartArt,
+    hook: 'Find the organs hiding inside you!',
+    steps: [{ target: 'stage', text: 'Press any organ to find out what it does.', doIt: true }],
+  },
+
   createRenderer: createSvgRenderer<AnatomyState, AnatomyParams>({
-    viewBox: [0, 0, 100, 170],
-    hint: 'Scroll zoom · drag pan · hover organs',
+    // Cropped to head + torso: the organs are the point, and bigger is easier to tap.
+    viewBox: [12, 2, 76, 124],
 
     build(ctx) {
       ctx.setParts(PARTS)
+      const ink =
+        'stroke:#111;stroke-width:2px;vector-effect:non-scaling-stroke;stroke-linejoin:round'
+      /*
+       * Organs are real medical vector art (Health Icons, CC0; brain: Fluent
+       * Emoji, MIT), colored and outlined in the app's style and placed where
+       * they sit in the body (front view: the body's left is on YOUR right).
+       */
+      const organ = (
+        part: string,
+        markup: string,
+        x: number,
+        y: number,
+        size: number,
+        color: string,
+      ) =>
+        ctx.art(markup, {
+          'data-part': part,
+          x,
+          y,
+          width: size,
+          height: size,
+          style: `color:${color};stroke:#111;stroke-width:1px;vector-effect:non-scaling-stroke;paint-order:stroke`,
+        })
+      // Invisible, generous tap area so small organs are easy to hit with a finger.
+      const slop = (part: string, cx: number, cy: number, r: number) =>
+        ctx.el('circle', { 'data-part': part, cx, cy, r, style: 'fill:transparent' })
 
-      // ---- Body silhouette (soft, theme-aware) ----
-      const body = 'fill:var(--accent-soft);stroke:var(--line);stroke-width:1'
-      ctx.el('circle', { cx: 50, cy: 18, r: 12, style: body }) // head
-      ctx.el('rect', { x: 45, y: 28, width: 10, height: 8, style: body }) // neck
-      ctx.el('rect', { x: 30, y: 34, width: 40, height: 64, rx: 16, style: body }) // torso
-      ctx.el('rect', { x: 18, y: 36, width: 10, height: 52, rx: 5, style: body }) // left arm
-      ctx.el('rect', { x: 72, y: 36, width: 10, height: 52, rx: 5, style: body }) // right arm
-      ctx.el('rect', { x: 36, y: 94, width: 12, height: 64, rx: 6, style: body }) // left leg
-      ctx.el('rect', { x: 52, y: 94, width: 12, height: 64, rx: 6, style: body }) // right leg
-
-      // ---- Brain ----
-      ctx.el('circle', { 'data-part': 'brain', cx: 50, cy: 16, r: 8.5, style: 'fill:#f2a6c0' })
+      // ---- Body silhouette ----
       ctx.el('path', {
-        'data-part': 'brain',
-        d: 'M43 16 q3 -4 7 0 q3 -4 7 0 M44 19 q3 -3 6 0 q3 -3 6 0',
-        style: 'fill:none;stroke:#c76a90;stroke-width:0.8',
+        d: 'M50 3 C42 3 38 9 38 16 C38 23 42 28 45 29 L45 33 C37 34 27 36 24 42 C21 48 19 64 18 80 C17 90 16 100 18 108 L23 108 C23 98 25 86 27 74 L29 62 C30 72 30 86 31 96 C31 106 32 116 33 126 L67 126 C68 116 69 106 69 96 C70 86 70 72 71 62 L73 74 C75 86 77 98 77 108 L82 108 C84 100 83 90 82 80 C81 64 79 48 76 42 C73 36 63 34 55 33 L55 29 C58 28 62 23 62 16 C62 9 58 3 50 3 Z',
+        style: `fill:var(--accent-soft);${ink}`,
       })
 
-      // ---- Trachea ----
-      ctx.el('rect', {
-        'data-part': 'trachea',
-        x: 48.5,
-        y: 30,
-        width: 3,
-        height: 16,
-        rx: 1.5,
-        style: 'fill:#c0c7d0',
+      // Back to front: large intestine frame, kidneys (they sit at the back),
+      // small intestine, liver, stomach, bladder, lungs, heart, brain.
+      ctx.el('path', {
+        'data-part': 'large-intestine',
+        d: 'M38 112 L38 96 Q38 90 44 90 L56 90 Q62 90 62 96 L62 110 Q62 114 58 114',
+        style:
+          'fill:none;stroke:#c98a3a;stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round',
       })
-
-      // ---- Lungs (group so both animate together) ----
+      organ('kidneys', kidneysArt, 31, 80, 38, '#7d3a22')
+      organ('small-intestine', intestineArt, 39, 90, 22, '#f2c374')
+      organ('liver', liverArt, 27, 64, 30, '#9a4f2c')
+      organ('stomach', stomachArt, 50, 67, 20, '#f0b45c')
+      organ('bladder', bladderArt, 42, 106, 16, '#e8cf47')
       const lungs = ctx.el('g', { 'data-part': 'lungs' })
-      ctx.el(
-        'path',
-        { d: 'M48 44 q-14 2 -12 22 q1 8 10 6 q4 -1 4 -8 Z', style: 'fill:#e59aa6' },
-        lungs,
-      )
-      ctx.el(
-        'path',
-        { d: 'M52 44 q14 2 12 22 q-1 8 -10 6 q-4 -1 -4 -8 Z', style: 'fill:#e59aa6' },
+      ctx.art(
+        lungsArt,
+        {
+          x: 27,
+          y: 27,
+          width: 46,
+          height: 46,
+          style:
+            'color:#f29aa8;stroke:#111;stroke-width:1px;vector-effect:non-scaling-stroke;paint-order:stroke',
+        },
         lungs,
       )
       ctx.data.lungs = lungs
-
-      // ---- Heart (group, pulses) ----
       const heart = ctx.el('g', { 'data-part': 'heart' })
-      ctx.el(
-        'path',
+      ctx.art(
+        heartArt,
         {
-          d: 'M50 54 C 46 48, 39 50, 40 57 C 41 64, 50 68, 50 68 C 50 68, 59 64, 60 57 C 61 50, 54 48, 50 54 Z',
-          style: 'fill:#d64550',
+          x: 46,
+          y: 47,
+          width: 17,
+          height: 17,
+          style:
+            'color:#d93a4a;stroke:#111;stroke-width:1px;vector-effect:non-scaling-stroke;paint-order:stroke',
         },
         heart,
       )
       ctx.data.heart = heart
+      ctx.art(brainArt, { 'data-part': 'brain', x: 39.5, y: 5, width: 21, height: 21 })
 
-      // ---- Liver ----
-      ctx.el('path', {
-        'data-part': 'liver',
-        d: 'M34 70 q16 -6 30 -2 q1 8 -6 10 q-14 4 -24 0 q-3 -5 0 -8 Z',
-        style: 'fill:#8a4b2b',
+      // The windpipe is drawn inside the lungs art; give it its own tap zone.
+      ctx.el('rect', {
+        'data-part': 'trachea',
+        x: 47.5,
+        y: 27,
+        width: 5,
+        height: 15,
+        style: 'fill:transparent',
       })
-
-      // ---- Stomach ----
-      ctx.el('path', {
-        'data-part': 'stomach',
-        d: 'M56 72 q10 0 8 10 q-2 8 -10 6 q-6 -2 -3 -9 q2 -6 5 -7 Z',
-        style: 'fill:#e0a458',
-      })
-
-      // ---- Kidneys ----
-      ctx.el('path', {
-        'data-part': 'kidneys',
-        d: 'M38 86 q-5 0 -4 6 q1 5 5 4 q3 -1 2 -6 q-1 -4 -3 -4 Z',
-        style: 'fill:#7d3f22',
-      })
-      ctx.el('path', {
-        'data-part': 'kidneys',
-        d: 'M62 86 q5 0 4 6 q-1 5 -5 4 q-3 -1 -2 -6 q1 -4 3 -4 Z',
-        style: 'fill:#7d3f22',
-      })
-
-      // ---- Large intestine frame ----
-      ctx.el('path', {
-        'data-part': 'large-intestine',
-        d: 'M36 84 v18 q0 8 8 8 h12 q8 0 8 -8 v-18',
-        style: 'fill:none;stroke:#c98a3a;stroke-width:5;stroke-linecap:round',
-      })
-
-      // ---- Small intestine coils ----
-      ctx.el('path', {
-        'data-part': 'small-intestine',
-        d: 'M42 92 q8 -4 8 4 q0 8 -8 4 q-8 -4 0 -8 q8 -4 8 4 q0 8 -8 4',
-        style: 'fill:none;stroke:#e6b566;stroke-width:3;stroke-linecap:round',
-      })
-
-      // ---- Bladder ----
-      ctx.el('path', {
-        'data-part': 'bladder',
-        d: 'M50 110 q7 0 6 7 q-1 5 -6 5 q-5 0 -6 -5 q-1 -7 6 -7 Z',
-        style: 'fill:#dcc23f',
-      })
+      // Tap slop for the small organs.
+      slop('heart', 54.5, 56, 5.5)
+      slop('kidneys', 35, 88, 5)
+      slop('kidneys', 65, 88, 5)
+      slop('stomach', 61, 77, 4.5)
+      slop('bladder', 50, 115, 5)
 
       // ---- Heart-rate readout ----
       ctx.data.readout = ctx.text('', {
-        x: 4,
+        x: 14,
         y: 10,
-        style: 'fill:var(--ink);font:600 6px Inter,sans-serif',
+        style: 'fill:var(--ink);font:700 5px Andika,sans-serif',
       })
     },
 

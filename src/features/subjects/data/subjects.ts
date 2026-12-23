@@ -1,4 +1,4 @@
-import { Atom, Dna, FlaskConical, Globe2 } from 'lucide-react'
+import { Atom, Calculator, Dna, FlaskConical, Globe2 } from 'lucide-react'
 
 import type { Subject, SubjectId } from '@/features/subjects/types'
 
@@ -13,44 +13,50 @@ export const subjects: Subject[] = [
     name: 'Physics',
     tagline: 'Forces, fields, and motion',
     description:
-      'Explore how the universe moves — from projectile motion and orbital mechanics to waves, circuits, and electromagnetic fields.',
+      'Explore how things move and work — launch projectiles, swing pendulums, light up circuits, push crates, and find out what floats.',
     icon: Atom,
     topics: ['Mechanics', 'Waves & Sound', 'Electricity & Magnetism', 'Optics', 'Thermodynamics'],
-    gradient: 'from-violet-500 to-indigo-500',
-    iconTint: 'text-violet-500 dark:text-violet-400',
+    color: 'bg-physics',
   },
   {
     id: 'chemistry',
     name: 'Chemistry',
     tagline: 'Atoms, bonds, and reactions',
     description:
-      'Run experiments no classroom would allow — balance reactions, build molecules, titrate acids, and watch equilibria shift in real time.',
+      'Run experiments no classroom would allow — build molecules in 3D, titrate acids, squeeze gases, and watch reactions happen collision by collision.',
     icon: FlaskConical,
     topics: ['Atomic Structure', 'Chemical Bonding', 'Stoichiometry', 'Acids & Bases', 'Kinetics'],
-    gradient: 'from-cyan-500 to-teal-500',
-    iconTint: 'text-cyan-500 dark:text-cyan-400',
+    color: 'bg-chemistry',
   },
   {
     id: 'biology',
     name: 'Biology',
     tagline: 'Cells, genes, and ecosystems',
     description:
-      'Zoom from molecules to ecosystems — walk through cell division, decode inheritance with Punnett squares, and model population dynamics.',
+      'Zoom from molecules to ecosystems — tour cells and DNA, explore the body’s organ systems, power a leaf, and model predator–prey populations.',
     icon: Dna,
     topics: ['Cell Biology', 'Genetics', 'Evolution', 'Human Physiology', 'Ecology'],
-    gradient: 'from-emerald-500 to-green-500',
-    iconTint: 'text-emerald-500 dark:text-emerald-400',
+    color: 'bg-biology',
   },
   {
     id: 'earth-science',
     name: 'Earth Science',
     tagline: 'Planet, climate, and cosmos',
     description:
-      'Model the systems that shape our planet — plate tectonics, the rock cycle, weather fronts, and the orbital dance of the solar system.',
+      'Model the systems that shape our planet and its place in space — orbits, moon phases, seasons, and the water cycle.',
     icon: Globe2,
     topics: ['Geology', 'Meteorology', 'Oceanography', 'Astronomy', 'Climate Systems'],
-    gradient: 'from-amber-500 to-orange-500',
-    iconTint: 'text-amber-500 dark:text-amber-400',
+    color: 'bg-earth-science',
+  },
+  {
+    id: 'math',
+    name: 'Math',
+    tagline: 'Numbers, shapes, and patterns',
+    description:
+      'See math instead of just reading it — share pizzas into fractions, build times tables from rows of apples, steer lines across a graph, and roll dice to discover chance.',
+    icon: Calculator,
+    topics: ['Fractions', 'Multiplication', 'Graphs & Algebra', 'Probability'],
+    color: 'bg-math',
   },
 ]
 

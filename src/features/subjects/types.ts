@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react'
 
-export type SubjectId = 'physics' | 'chemistry' | 'biology' | 'earth-science'
+export type SubjectId = 'physics' | 'chemistry' | 'biology' | 'earth-science' | 'math'
 
 export interface Subject {
   id: SubjectId
@@ -10,10 +10,9 @@ export interface Subject {
   icon: LucideIcon
   /** Real curriculum areas covered by this subject (used for browsing/search). */
   topics: string[]
-  /*
-   * Per-subject visual identity, expressed as Tailwind class fragments so the
-   * design system stays in one place and components remain purely structural.
+  /**
+   * Per-subject identity: a flat background utility backed by a token in
+   * styles/index.css (always paired with black content for contrast).
    */
-  gradient: string
-  iconTint: string
+  color: string
 }

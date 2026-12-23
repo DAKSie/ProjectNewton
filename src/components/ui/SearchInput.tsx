@@ -20,7 +20,7 @@ export function SearchInput({
   return (
     <div className={cn('group relative', className)}>
       <Search
-        className="text-ink-faint group-focus-within:text-accent pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 transition-colors"
+        className="text-ink-faint group-focus-within:text-accent pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 transition-colors"
         aria-hidden
       />
       <input
@@ -30,7 +30,7 @@ export function SearchInput({
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         autoFocus={autoFocus}
-        className="glass placeholder:text-ink-faint focus:border-accent/50 focus:ring-accent/20 h-12 w-full rounded-full pr-11 pl-11 text-sm outline-none focus:ring-4 [&::-webkit-search-cancel-button]:hidden"
+        className="brutal placeholder:text-ink-faint rounded-field text-body focus:shadow-brutal-lg h-14 w-full pr-11 pl-11 font-medium transition-shadow outline-none [&::-webkit-search-cancel-button]:hidden"
       />
       {value && (
         <button

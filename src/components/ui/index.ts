@@ -6,7 +6,7 @@
 export { Accordion, type AccordionItem } from './Accordion'
 export { Badge, type BadgeVariant } from './Badge'
 export { Button, LinkButton, type ButtonSize, type ButtonVariant } from './Button'
-export { Card, CardDescription, CardFooter, CardGlow, CardHeader, CardTitle } from './Card'
+export { Card, CardDescription, CardFooter, CardHeader, CardTitle } from './Card'
 export { Checkbox } from './Checkbox'
 export { Drawer } from './Drawer'
 export { Dropdown, type DropdownItem } from './Dropdown'

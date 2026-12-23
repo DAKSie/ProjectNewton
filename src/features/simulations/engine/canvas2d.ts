@@ -56,7 +56,8 @@ export function createCanvas2DRenderer<S, P extends ParameterValues>(
     return {
       mount(container) {
         canvas = document.createElement('canvas')
-        canvas.className = 'block h-full w-full'
+        // Absolute: the stage's flex height is not a definite size for % heights.
+        canvas.className = 'absolute inset-0 block h-full w-full'
         container.appendChild(canvas)
         ctx = canvas.getContext('2d')
       },

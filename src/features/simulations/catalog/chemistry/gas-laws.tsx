@@ -1,3 +1,4 @@
+import introArt from '@/assets/art/balloon.svg?raw'
 import { createCanvas2DRenderer, fitWorld } from '@/features/simulations/engine/canvas2d'
 import {
   bounceWalls,
@@ -54,6 +55,9 @@ function idealPressure(params: GasParams): number {
   const area = boxWidth(params.volume) * WORLD_H
   return (params.count * simTemperature(params.temperature)) / area
 }
+
+/** Pressure at the default settings (300 K, 70%, 40 particles), the missions' baseline. */
+const START_PRESSURE = idealPressure({ temperature: 300, volume: 70, count: 40 })
 
 export default defineSimulation<GasState, GasParams>({
   id: 'gas-laws',
@@ -164,6 +168,37 @@ export default defineSimulation<GasState, GasParams>({
     return state
   },
 
+  missions: [
+    {
+      id: 'squeeze',
+      title: 'Squeeze the gas into half the space',
+      hint: 'Push the piston in: bring the volume from 70% down to 35% or less.',
+      check: (_s, p) => p.volume <= 35,
+    },
+    {
+      id: 'double',
+      title: 'Double the pressure',
+      hint: 'Squeeze it, heat it, or add particles — any of them makes more wall hits.',
+      check: (s) => s.ideal >= 2 * START_PRESSURE,
+    },
+    {
+      id: 'charles',
+      title: 'Heat it to 400 K but keep the pressure the same',
+      hint: 'Hot gas pushes harder. Give it more room (volume) so the pushes spread out.',
+      check: (s, p) =>
+        p.temperature >= 400 && Math.abs(s.ideal - START_PRESSURE) / START_PRESSURE <= 0.06,
+    },
+  ],
+
+  intro: {
+    art: introArt,
+    hook: 'What makes a gas push?',
+    steps: [
+      { target: 'param:volume', text: 'Squeeze the gas with the piston.', doIt: true },
+      { target: 'stage', text: 'Every bump on the walls is pressure — the gauge counts them.' },
+    ],
+  },
+
   createRenderer: createCanvas2DRenderer<GasState, GasParams>({
     draw(ctx, view, state, params) {
       const fit = fitWorld(view, WORLD_W, WORLD_H, 30)
@@ -194,7 +229,7 @@ export default defineSimulation<GasState, GasParams>({
       }
 
       // Readouts
-      ctx.font = '600 13px Inter, sans-serif'
+      ctx.font = '600 13px Andika, sans-serif'
       ctx.textAlign = 'left'
       ctx.fillStyle = ink
       ctx.fillText(`P measured: ${state.pressure.toFixed(1)}`, fit.toX(0), fit.toY(WORLD_H) - 12)
@@ -311,7 +346,7 @@ export default defineSimulation<GasState, GasParams>({
         {
           id: 'ideal',
           label: 'Ideal (NkT/A)',
-          color: 'oklch(0.7 0.15 200)',
+          color: 'var(--chart-2)',
           sample: (state, time) => ({ x: time, y: state.ideal }),
         },
       ],

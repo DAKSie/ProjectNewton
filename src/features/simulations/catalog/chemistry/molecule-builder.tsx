@@ -1,122 +1,26 @@
+import atomSymbolArt from '@/assets/art/atom-symbol.svg?raw'
 import * as THREE from 'three'
 
-import { createThreeRenderer } from '@/features/simulations/engine/three'
+import {
+  CPK_COLOR,
+  MOLECULES,
+  VDW_RADIUS,
+  type MoleculeModel,
+} from '@/features/simulations/catalog/chemistry/data/molecules'
+import {
+  createThreeRenderer,
+  disposeGroup,
+  outlined,
+  toonRamp,
+} from '@/features/simulations/engine/three'
 import { defineSimulation } from '@/features/simulations/engine/types'
 
 /*
- * Molecule Builder — 3D ball-and-stick / space-filling models rendered with
- * the engine's Three.js adapter. Geometry comes from real bond lengths (Å)
- * and VSEPR angles; colors follow the CPK convention.
+ * Molecule Builder — real molecules in 3D. Every structure is a PubChem 3D
+ * conformer (see data/molecules.ts), so bond lengths, angles, and bond orders
+ * are the real ones. Rendered in the app's cartoon style: flat toon shading
+ * with thick ink outlines. Drag to turn a molecule over.
  */
-
-interface AtomSpec {
-  element: string
-  position: [number, number, number]
-}
-
-interface MoleculeSpec {
-  name: string
-  formula: string
-  geometry: string
-  atoms: AtomSpec[]
-  bonds: Array<[number, number]>
-}
-
-const CPK: Record<string, { color: number; radius: number; vdw: number }> = {
-  H: { color: 0xf0f0f0, radius: 0.3, vdw: 1.2 },
-  C: { color: 0x4a4a4a, radius: 0.5, vdw: 1.7 },
-  N: { color: 0x3b6fd8, radius: 0.48, vdw: 1.55 },
-  O: { color: 0xe2483d, radius: 0.47, vdw: 1.52 },
-  Na: { color: 0xab5cf2, radius: 0.6, vdw: 2.27 },
-  Cl: { color: 0x58c05e, radius: 0.62, vdw: 1.75 },
-}
-
-const T = 1.09 / Math.sqrt(3) // methane C–H component along each axis
-
-const MOLECULES: Record<string, MoleculeSpec> = {
-  water: {
-    name: 'Water',
-    formula: 'H₂O',
-    geometry: 'Bent · 104.5°',
-    atoms: [
-      { element: 'O', position: [0, 0.2, 0] },
-      { element: 'H', position: [0.76, -0.39, 0] },
-      { element: 'H', position: [-0.76, -0.39, 0] },
-    ],
-    bonds: [
-      [0, 1],
-      [0, 2],
-    ],
-  },
-  co2: {
-    name: 'Carbon dioxide',
-    formula: 'CO₂',
-    geometry: 'Linear · 180°',
-    atoms: [
-      { element: 'C', position: [0, 0, 0] },
-      { element: 'O', position: [1.16, 0, 0] },
-      { element: 'O', position: [-1.16, 0, 0] },
-    ],
-    bonds: [
-      [0, 1],
-      [0, 2],
-    ],
-  },
-  methane: {
-    name: 'Methane',
-    formula: 'CH₄',
-    geometry: 'Tetrahedral · 109.5°',
-    atoms: [
-      { element: 'C', position: [0, 0, 0] },
-      { element: 'H', position: [T, T, T] },
-      { element: 'H', position: [T, -T, -T] },
-      { element: 'H', position: [-T, T, -T] },
-      { element: 'H', position: [-T, -T, T] },
-    ],
-    bonds: [
-      [0, 1],
-      [0, 2],
-      [0, 3],
-      [0, 4],
-    ],
-  },
-  ammonia: {
-    name: 'Ammonia',
-    formula: 'NH₃',
-    geometry: 'Trigonal pyramidal · 107°',
-    atoms: [
-      { element: 'N', position: [0, 0.25, 0] },
-      { element: 'H', position: [0.94, -0.13, 0] },
-      { element: 'H', position: [-0.47, -0.13, 0.81] },
-      { element: 'H', position: [-0.47, -0.13, -0.81] },
-    ],
-    bonds: [
-      [0, 1],
-      [0, 2],
-      [0, 3],
-    ],
-  },
-  oxygen: {
-    name: 'Oxygen',
-    formula: 'O₂',
-    geometry: 'Linear · double bond',
-    atoms: [
-      { element: 'O', position: [0.6, 0, 0] },
-      { element: 'O', position: [-0.6, 0, 0] },
-    ],
-    bonds: [[0, 1]],
-  },
-  salt: {
-    name: 'Sodium chloride (ion pair)',
-    formula: 'NaCl',
-    geometry: 'Ionic — no shared electrons',
-    atoms: [
-      { element: 'Na', position: [1.18, 0, 0] },
-      { element: 'Cl', position: [-1.18, 0, 0] },
-    ],
-    bonds: [[0, 1]],
-  },
-}
 
 interface MoleculeState {
   angle: number
@@ -128,34 +32,96 @@ type MoleculeParams = {
   spin: number
 }
 
-/** Rebuild the molecule group when the selection or style changes. */
-function buildMolecule(group: THREE.Group, spec: MoleculeSpec, spaceFilling: boolean): void {
-  group.clear()
-  const scale = 1.6
-
-  for (const atom of spec.atoms) {
-    const info = CPK[atom.element]!
-    const radius = spaceFilling ? info.vdw * 0.62 : info.radius
-    const mesh = new THREE.Mesh(
-      new THREE.SphereGeometry(radius * scale, 32, 32),
-      new THREE.MeshStandardMaterial({ color: info.color, roughness: 0.35, metalness: 0.05 }),
-    )
-    mesh.position.set(...atom.position).multiplyScalar(scale)
-    group.add(mesh)
+/*
+ * Table salt is a crystal, not a molecule: a lattice of Na⁺ and Cl⁻ ions
+ * 2.82 Å apart (half the measured 5.64 Å lattice constant). Built here as a
+ * 3×3×3 block; ionic radii are Shannon's (Na⁺ 1.02 Å, Cl⁻ 1.81 Å).
+ */
+function saltCrystal(): MoleculeModel {
+  const atoms: MoleculeModel['atoms'] = []
+  const bonds: MoleculeModel['bonds'] = []
+  const index = (i: number, j: number, k: number) => i * 9 + j * 3 + k
+  for (let i = 0; i < 3; i++)
+    for (let j = 0; j < 3; j++)
+      for (let k = 0; k < 3; k++) {
+        atoms.push([(i + j + k) % 2 ? 'Cl' : 'Na', (i - 1) * 2.82, (j - 1) * 2.82, (k - 1) * 2.82])
+        if (i < 2) bonds.push([index(i, j, k), index(i + 1, j, k), 1])
+        if (j < 2) bonds.push([index(i, j, k), index(i, j + 1, k), 1])
+        if (k < 2) bonds.push([index(i, j, k), index(i, j, k + 1), 1])
+      }
+  return {
+    name: 'Table salt (crystal)',
+    formula: 'NaCl',
+    cid: 5234,
+    blurb: 'Not a molecule at all — a crystal of ions.',
+    atoms,
+    bonds,
   }
+}
 
-  if (!spaceFilling) {
-    for (const [ai, bi] of spec.bonds) {
-      const a = new THREE.Vector3(...spec.atoms[ai]!.position).multiplyScalar(scale)
-      const b = new THREE.Vector3(...spec.atoms[bi]!.position).multiplyScalar(scale)
-      const direction = new THREE.Vector3().subVectors(b, a)
-      const bond = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.09 * scale, 0.09 * scale, direction.length(), 16),
-        new THREE.MeshStandardMaterial({ color: 0x9a9a9a, roughness: 0.5 }),
+const MODELS: Record<string, MoleculeModel> = { ...MOLECULES, salt: saltCrystal() }
+
+/** PubChem CPK colors (from its periodic table) for the two salt ions. */
+const COLORS: Record<string, number> = { ...CPK_COLOR, Na: 0xab5cf2, Cl: 0x1ff01f }
+const SPACE_RADIUS: Record<string, number> = { ...VDW_RADIUS, Na: 1.02, Cl: 1.81 }
+
+const OUTLINE = 0.07 // Å of ink around every shape
+
+/** Rebuild the molecule when the selection or style changes. */
+function buildMolecule(
+  group: THREE.Group,
+  model: MoleculeModel,
+  spaceFilling: boolean,
+  ramp: THREE.Texture,
+) {
+  disposeGroup(group)
+  const ionic = model.formula === 'NaCl'
+
+  for (const [element, x, y, z] of model.atoms) {
+    const vdw = SPACE_RADIUS[element] ?? 1.5
+    const r = spaceFilling ? vdw : ionic ? vdw * 0.45 : vdw * 0.3
+    const atom = outlined(
+      new THREE.SphereGeometry(r, 32, 20),
+      COLORS[element] ?? 0xff69b4,
+      ramp,
+      (r + OUTLINE) / r,
+    )
+    atom.position.set(x, y, z)
+    group.add(atom)
+  }
+  if (spaceFilling) return
+
+  const up = new THREE.Vector3(0, 1, 0)
+  for (const [ai, bi, order] of model.bonds) {
+    const pa = model.atoms[ai]!
+    const pb = model.atoms[bi]!
+    const a = new THREE.Vector3(pa[1], pa[2], pa[3])
+    const b = new THREE.Vector3(pb[1], pb[2], pb[3])
+    const dir = new THREE.Vector3().subVectors(b, a)
+    const length = dir.length()
+    dir.normalize()
+    // Double/triple bonds: parallel sticks, offset sideways.
+    const side = new THREE.Vector3()
+      .crossVectors(dir, Math.abs(dir.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : up)
+      .normalize()
+    const radius = ionic ? 0.05 : order > 1 ? 0.075 : 0.11
+    for (let n = 0; n < order; n++) {
+      const offset = (n - (order - 1) / 2) * 0.22
+      const stick = outlined(
+        new THREE.CylinderGeometry(radius, radius, length, 12),
+        ionic ? 0x9a9a9a : 0xdedede,
+        ramp,
+        (radius + OUTLINE * 0.6) / radius,
       )
-      bond.position.copy(a).add(b).multiplyScalar(0.5)
-      bond.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize())
-      group.add(bond)
+      stick.position.copy(a).add(b).multiplyScalar(0.5).addScaledVector(side, offset)
+      stick.quaternion.setFromUnitVectors(up, dir)
+      // Outline hull must not lengthen the stick into the atoms: scale x/z only.
+      stick.children[1]!.scale.set(
+        (radius + OUTLINE * 0.6) / radius,
+        1,
+        (radius + OUTLINE * 0.6) / radius,
+      )
+      group.add(stick)
     }
   }
 }
@@ -165,9 +131,9 @@ export default defineSimulation<MoleculeState, MoleculeParams>({
   subjectId: 'chemistry',
   title: 'Molecule Builder',
   summary:
-    'Assemble and inspect real molecules in 3D — real bond angles, CPK colors, ball-and-stick or space-filling.',
+    'Turn real molecules over in 3D — from water to caffeine — with their true shapes and bonds.',
   description:
-    'Pick a molecule and inspect its true 3D shape: bond angles from VSEPR theory, CPK element colors, and a space-filling mode that shows how molecules actually pack.',
+    'Every molecule here is a real 3D structure from PubChem. Spin it, switch to space-filling, and see why shape matters: bent water, flat benzene, and the caffeine in your cocoa.',
   difficulty: 'beginner',
 
   parameters: [
@@ -176,10 +142,10 @@ export default defineSimulation<MoleculeState, MoleculeParams>({
       id: 'molecule',
       label: 'Molecule',
       defaultValue: 'water',
-      options: Object.entries(MOLECULES).map(([value, spec]) => ({
+      options: Object.entries(MODELS).map(([value, m]) => ({
         value,
-        label: `${spec.name} — ${spec.formula}`,
-        description: spec.geometry,
+        label: `${m.name} ${m.formula}`,
+        description: m.blurb,
       })),
     },
     {
@@ -188,14 +154,14 @@ export default defineSimulation<MoleculeState, MoleculeParams>({
       label: 'Model style',
       defaultValue: 'ball-stick',
       options: [
-        { value: 'ball-stick', label: 'Ball and stick', description: 'Bonds visible' },
-        { value: 'space-filling', label: 'Space-filling', description: 'True atomic volumes' },
+        { value: 'ball-stick', label: 'Ball and stick', description: 'See every bond' },
+        { value: 'space-filling', label: 'Space-filling', description: 'How big atoms really are' },
       ],
     },
     {
       kind: 'slider',
       id: 'spin',
-      label: 'Rotation speed',
+      label: 'Spin speed',
       min: 0,
       max: 3,
       step: 0.1,
@@ -210,32 +176,86 @@ export default defineSimulation<MoleculeState, MoleculeParams>({
     return state
   },
 
+  missions: [
+    {
+      id: 'double-bond',
+      title: 'Find a molecule with a double bond',
+      hint: 'A double bond is drawn as two sticks side by side. Try the gas you breathe out!',
+      check: (_s, p) => Boolean(MODELS[p.molecule]?.bonds.some((b) => b[2] >= 2)),
+    },
+    {
+      id: 'caffeine',
+      title: 'Find the molecule in coffee and cola',
+      hint: 'It keeps people awake. Look for C₈H₁₀N₄O₂.',
+      check: (_s, p) => p.molecule === 'caffeine',
+    },
+    {
+      id: 'space',
+      title: 'See how big the atoms really are',
+      hint: 'Switch the model style to space-filling.',
+      check: (_s, p) => p.style === 'space-filling',
+    },
+  ],
+
+  intro: {
+    art: atomSymbolArt,
+    hook: 'Explore real molecules in 3D!',
+    steps: [
+      { target: 'stage', text: 'Drag the molecule to turn it over.', doIt: true },
+      { target: 'param:molecule', text: 'Pick another molecule.', doIt: true },
+    ],
+  },
+
   createRenderer: createThreeRenderer<MoleculeState, MoleculeParams>({
-    cameraPosition: [0, 1.2, 7],
+    cameraPosition: [0, 0, 12],
+    fov: 40,
     setup({ scene }) {
-      scene.add(new THREE.AmbientLight(0xffffff, 0.9))
+      scene.add(new THREE.AmbientLight(0xffffff, 1.4))
       const key = new THREE.DirectionalLight(0xffffff, 2.2)
-      key.position.set(4, 6, 5)
+      key.position.set(4, 6, 8)
       scene.add(key)
-      const rim = new THREE.DirectionalLight(0x99aaff, 0.8)
-      rim.position.set(-5, -2, -4)
-      scene.add(rim)
 
       const group = new THREE.Group()
       scene.add(group)
       scene.userData.group = group
       scene.userData.builtKey = ''
+      const ramp = toonRamp()
+      scene.userData.ramp = ramp
+      return () => {
+        disposeGroup(group)
+        ramp.dispose()
+      }
     },
-    update({ scene }, state, params) {
+    update({ scene, camera, drag, overlay }, state, params) {
       const group = scene.userData.group as THREE.Group
       const key = `${params.molecule}/${params.style}`
+      const model = MODELS[params.molecule] ?? MODELS.water!
       if (scene.userData.builtKey !== key) {
-        const spec = MOLECULES[params.molecule] ?? MOLECULES.water!
-        buildMolecule(group, spec, params.style === 'space-filling')
+        buildMolecule(
+          group,
+          model,
+          params.style === 'space-filling',
+          scene.userData.ramp as THREE.Texture,
+        )
         scene.userData.builtKey = key
+        // Frame the whole molecule: camera distance from its bounding radius.
+        const radius = Math.max(
+          2,
+          ...model.atoms.map(([el, x, y, z]) => Math.hypot(x, y, z) + (SPACE_RADIUS[el] ?? 1.5)),
+        )
+        camera.position.set(0, 0, radius * 3.1)
+        camera.lookAt(0, 0, 0)
+        overlay.innerHTML = ''
+        const title = document.createElement('div')
+        title.className = 'font-display text-xl'
+        title.textContent = `${model.name} · ${model.formula}`
+        const count = document.createElement('div')
+        count.className = 'text-ink-muted text-sm'
+        count.textContent = `${model.atoms.length} atoms — drag to turn it`
+        overlay.append(title, count)
       }
-      group.rotation.y = state.angle
-      group.rotation.x = Math.sin(state.angle * 0.4) * 0.25
+      group.rotation.y = state.angle + drag.y
+      group.rotation.x = drag.x + Math.sin(state.angle * 0.4) * 0.2
     },
   }),
 
@@ -274,8 +294,8 @@ export default defineSimulation<MoleculeState, MoleculeParams>({
     <>
       <p>
         <strong>Discussion prompts:</strong> Water and CO₂ both have three atoms — why is one bent
-        and the other straight? What does NaCl's “bond” actually represent, and why is calling it a
-        molecule technically wrong?
+        and the other straight? Switch to table salt: why is calling NaCl a “molecule” technically
+        wrong? (It is a crystal lattice of ions — no single unit.)
       </p>
       <p>
         <strong>Key connection:</strong> water's bent shape is why it is polar, which is why it

@@ -48,6 +48,11 @@ export interface SvgContext {
   ) => SVGElementTagNameMap[K]
   /** Convenience for <text>. */
   text: (content: string, attrs?: Attrs) => SVGTextElement
+  /**
+   * Inline a piece of vector art (raw SVG markup) as a nested <svg>. Set x/y/
+   * width/height to place it; `style: 'color:…'` recolors single-color art.
+   */
+  art: (markup: string, attrs?: Attrs, parent?: Element) => SVGSVGElement
   /** Register the interactive parts (label + description) for this scene. */
   setParts: (parts: SvgPart[]) => void
 }
@@ -63,7 +68,7 @@ interface SvgOptions<S, P extends ParameterValues> {
   update?: (ctx: SvgContext, state: S, params: P, time: number) => void
   /** Enable wheel-zoom / drag-pan (default true). */
   zoom?: boolean
-  /** Hint shown at the bottom of the stage (default: pan/zoom help). */
+  /** Hint shown at the bottom of the stage (keep it device-neutral). */
   hint?: string
 }
 
@@ -86,6 +91,7 @@ export function createSvgRenderer<S, P extends ParameterValues>(
     let infoPanel: HTMLDivElement | null = null
     let infoTitle: HTMLDivElement | null = null
     let infoBody: HTMLParagraphElement | null = null
+    let hint: HTMLDivElement | null = null
 
     const parts = new Map<string, SvgPart>()
     const data: Record<string, unknown> = {}
@@ -115,6 +121,17 @@ export function createSvgRenderer<S, P extends ParameterValues>(
       return node
     }
 
+    const art = (markup: string, attrs: Attrs = {}, parent: Element = scene!): SVGSVGElement => {
+      const doc = new DOMParser().parseFromString(markup, 'image/svg+xml')
+      const node = document.importNode(doc.documentElement, true) as unknown as SVGSVGElement
+      node.removeAttribute('width')
+      node.removeAttribute('height')
+      node.setAttribute('overflow', 'visible')
+      for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v))
+      parent.appendChild(node)
+      return node
+    }
+
     const setParts = (list: SvgPart[]) => {
       parts.clear()
       for (const p of list) parts.set(p.id, p)
@@ -130,6 +147,7 @@ export function createSvgRenderer<S, P extends ParameterValues>(
       data,
       el,
       text,
+      art,
       setParts,
     }
 
@@ -143,6 +161,8 @@ export function createSvgRenderer<S, P extends ParameterValues>(
         .forEach((node) => node.classList.remove('is-active'))
 
       if (id) {
+        // The "press any part" hint has done its job once something is pressed.
+        if (pinId) hint?.remove()
         scene
           .querySelectorAll(`[data-part="${CSS.escape(id)}"]`)
           .forEach((node) => node.classList.add('is-active'))
@@ -211,15 +231,17 @@ export function createSvgRenderer<S, P extends ParameterValues>(
     }
 
     const onPointerDown = (e: PointerEvent) => {
-      pointerDown = true
+      // Touch: taps only, never pan — a finger on the diagram must still scroll
+      // the page on phones (zoom has its own +/− buttons).
+      pointerDown = e.pointerType !== 'touch'
       dragging = false
       downX = e.clientX
       downY = e.clientY
-      svg?.setPointerCapture(e.pointerId)
+      if (pointerDown) svg?.setPointerCapture(e.pointerId)
     }
 
     const onPointerUp = (e: PointerEvent) => {
-      svg?.releasePointerCapture?.(e.pointerId)
+      if (pointerDown) svg?.releasePointerCapture?.(e.pointerId)
       if (!dragging) {
         const id = partIdAt(e.target)
         pinId = id && id === pinId ? null : id
@@ -282,9 +304,10 @@ export function createSvgRenderer<S, P extends ParameterValues>(
           const b = document.createElement('button')
           b.type = 'button'
           b.title = title
+          b.setAttribute('aria-label', title)
           b.textContent = label
           b.className =
-            'glass focus-ring flex size-9 items-center justify-center rounded-field text-ink text-title shadow-sm transition-colors hover:text-accent'
+            'brutal focus-ring flex size-9 items-center justify-center rounded-field text-ink text-title font-bold pressable hover:bg-highlight hover:text-on-color'
           b.addEventListener('click', onClick)
           controls.appendChild(b)
         }
@@ -296,12 +319,12 @@ export function createSvgRenderer<S, P extends ParameterValues>(
 
       tooltip = document.createElement('div')
       tooltip.className =
-        'glass text-caption text-ink pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-[calc(100%+12px)] rounded-field px-2.5 py-1 font-medium opacity-0 shadow-md transition-opacity duration-150'
+        'brutal text-caption text-ink pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-[calc(100%+12px)] rounded-field px-2.5 py-1 font-bold opacity-0 transition-opacity duration-150'
       wrapper.appendChild(tooltip)
 
       infoPanel = document.createElement('div')
       infoPanel.className =
-        'glass pointer-events-none absolute bottom-3 left-3 max-w-xs translate-y-2 rounded-panel p-4 opacity-0 shadow-lg transition-all duration-300'
+        'brutal pointer-events-none absolute bottom-3 left-3 max-w-xs translate-y-2 rounded-panel p-4 opacity-0 transition-all duration-300'
       infoTitle = document.createElement('div')
       infoTitle.className = 'text-title text-ink mb-1'
       infoBody = document.createElement('p')
@@ -309,11 +332,10 @@ export function createSvgRenderer<S, P extends ParameterValues>(
       infoPanel.append(infoTitle, infoBody)
       wrapper.appendChild(infoPanel)
 
-      const hint = document.createElement('div')
+      hint = document.createElement('div')
       hint.className =
-        'text-overline text-ink-faint pointer-events-none absolute bottom-3 right-3 uppercase'
-      hint.textContent =
-        options.hint ?? (zoomEnabled ? 'Scroll zoom · drag pan · click to pin' : '')
+        'text-caption text-ink bg-surface-raised/85 border-line rounded-field pointer-events-none absolute right-3 bottom-3 border-2 px-2 py-0.5 font-bold'
+      hint.textContent = options.hint ?? 'Press any part!'
       wrapper.appendChild(hint)
     }
 
@@ -322,7 +344,8 @@ export function createSvgRenderer<S, P extends ParameterValues>(
     return {
       mount(container) {
         wrapper = document.createElement('div')
-        wrapper.className = 'relative h-full w-full overflow-hidden'
+        // Absolute: a % height would collapse to 0 inside the stage's flex column.
+        wrapper.className = 'absolute inset-0 overflow-hidden'
 
         svg = document.createElementNS(SVG_NS, 'svg')
         svg.setAttribute('class', 'bio-svg absolute inset-0 h-full w-full')
@@ -346,6 +369,8 @@ export function createSvgRenderer<S, P extends ParameterValues>(
       resize() {
         // SVG scales itself via viewBox + preserveAspectRatio — nothing to do.
       },
+
+      selection: () => pinId,
 
       draw(state, params, time) {
         if (!svg || !scene) return
@@ -382,7 +407,7 @@ export function createSvgRenderer<S, P extends ParameterValues>(
           svg.removeEventListener('wheel', onWheel)
         }
         wrapper?.remove()
-        wrapper = svg = scene = tooltip = infoPanel = infoTitle = infoBody = null
+        wrapper = svg = scene = tooltip = infoPanel = infoTitle = infoBody = hint = null
         parts.clear()
       },
     }

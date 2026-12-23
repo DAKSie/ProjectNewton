@@ -1,3 +1,4 @@
+import microbeArt from '@/assets/art/microbe.svg?raw'
 import { createSvgRenderer, type SvgPart } from '@/features/simulations/engine/svg'
 import { defineSimulation } from '@/features/simulations/engine/types'
 
@@ -125,10 +126,39 @@ export default defineSimulation<CellState, CellParams>({
   init: () => ({ alive: true }),
   step: (state) => state,
 
+  missions: [
+    {
+      id: 'nucleus',
+      title: 'Find the cell’s control center',
+      hint: 'It is the big round part that keeps the DNA.',
+      check: (_s, _p, ctx) => ctx.selected === 'nucleus',
+    },
+    {
+      id: 'mitochondria',
+      title: 'Find a powerhouse that makes energy',
+      hint: 'Look for the bean shapes with wiggly lines inside.',
+      check: (_s, _p, ctx) => ctx.selected === 'mitochondria',
+    },
+    {
+      id: 'chloroplast',
+      title: 'Switch to a plant cell and find where sugar is made',
+      hint: 'Choose “Plant cell”, then find the green parts that catch sunlight.',
+      check: (_s, p, ctx) => p.cellType === 'plant' && ctx.selected === 'chloroplast',
+    },
+  ],
+
+  intro: {
+    art: microbeArt,
+    hook: 'Take a tour inside a living cell!',
+    steps: [
+      { target: 'stage', text: 'Press any part of the cell.', doIt: true },
+      { target: 'param:cellType', text: 'Now compare a plant cell.', doIt: true },
+    ],
+  },
+
   createRenderer: createSvgRenderer<CellState, CellParams>({
     viewBox: [0, 0, 100, 100],
     key: (params) => params.cellType,
-    hint: 'Scroll zoom · drag pan · hover organelles',
 
     build(ctx, params) {
       const plant = params.cellType === 'plant'

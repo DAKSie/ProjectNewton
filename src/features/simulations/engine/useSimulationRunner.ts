@@ -1,10 +1,16 @@
 import { useEffect, useRef, type RefObject } from 'react'
 
-import { useSimulationStore, type GraphPoint } from '@/features/simulations/engine/store'
+import {
+  takeAction,
+  useSimulationStore,
+  type GraphPoint,
+} from '@/features/simulations/engine/store'
 import type {
   AnySimulationDefinition,
+  ParameterValues,
   SimulationRenderer,
 } from '@/features/simulations/engine/types'
+import { useProgressStore } from '@/stores/progressStore'
 
 /** Physics advances in fixed sub-steps for stability, independent of FPS. */
 const PHYSICS_STEP = 1 / 240
@@ -31,10 +37,8 @@ export function useSimulationRunner(
 
   const resetToken = useSimulationStore((s) => s.resetToken)
   // Serialized params participate in the loop's deps only when the definition
-  // asks for re-initialization on parameter change.
-  const paramsKey = useSimulationStore((s) =>
-    definition.resetOnParamChange ? JSON.stringify(s.params) : '',
-  )
+  // asks for re-initialization on parameter change (all params, or a listed few).
+  const paramsKey = useSimulationStore((s) => resetKey(definition, s.params))
 
   /* Renderer lifecycle: mount into the container, track its size. */
   useEffect(() => {
@@ -78,9 +82,8 @@ export function useSimulationRunner(
     let frame = 0
 
     const sample = () => {
-      if (!definition.graphs) return
       const samples: Record<string, GraphPoint> = {}
-      for (const graph of definition.graphs) {
+      for (const graph of definition.graphs ?? []) {
         for (const series of graph.series) {
           const point = series.sample(state, simTime)
           if (point) samples[`${graph.id}/${series.id}`] = point
@@ -95,6 +98,22 @@ export function useSimulationRunner(
       const { status, speed, params } = useSimulationStore.getState()
       const delta = Math.min((now - last) / 1000, MAX_FRAME_DELTA)
       last = now
+
+      // Stage buttons ("Fire!", "Add a drop") act on the live state.
+      for (let action; (action = takeAction(definition.actions)) !== undefined;) {
+        if (!action) continue
+        const store = useSimulationStore.getState()
+        if (action.restart) {
+          store.beginRun()
+          simTime = 0
+          state = action.run(definition.init(params), params)
+          sample()
+        } else {
+          state = action.run(state, params)
+          store.resumeRun()
+        }
+        finished = false
+      }
 
       if (status === 'running' && !finished) {
         // Fixed-timestep integration: accumulate scaled wall time, consume it
@@ -118,6 +137,19 @@ export function useSimulationRunner(
       }
 
       rendererRef.current?.draw(state, params, simTime)
+
+      // Missions are checked every frame (paused too: some are about params),
+      // only until they are done — a few closure calls per frame.
+      if (definition.missions) {
+        const progress = useProgressStore.getState()
+        const done = progress.missions[definition.id]
+        const ctx = { selected: rendererRef.current?.selection?.() ?? null, time: simTime }
+        for (const mission of definition.missions) {
+          if (!done?.includes(mission.id) && mission.check(state, params, ctx)) {
+            progress.recordMission(definition.id, mission.id)
+          }
+        }
+      }
     }
 
     // Seed t = 0 into the graphs so curves start at the origin.
@@ -127,4 +159,11 @@ export function useSimulationRunner(
     // resetToken/paramsKey are not read in the body; they intentionally
     // retrigger this effect to re-initialize the physics state.
   }, [definition, resetToken, paramsKey])
+}
+
+function resetKey(definition: AnySimulationDefinition, params: ParameterValues): string {
+  const reset = definition.resetOnParamChange
+  if (!reset) return ''
+  const ids = reset === true ? Object.keys(params) : reset
+  return ids.map((id) => String(params[id])).join('|')
 }

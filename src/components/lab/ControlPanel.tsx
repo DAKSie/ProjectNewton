@@ -24,22 +24,16 @@ export function ControlPanel({
   className,
 }: ControlPanelProps) {
   return (
-    <Card className={cn('flex flex-col gap-5', className)}>
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="overline-label">{title}</h2>
+    <Card padding="none" className={cn('flex flex-col', className)}>
+      <div className="border-line bg-highlight text-on-color flex items-center justify-between gap-3 border-b-2 px-5 py-3">
+        <h2 className="text-overline uppercase">{title}</h2>
         {onReset && (
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={RotateCcw}
-            onClick={onReset}
-            className="-my-2 -mr-2"
-          >
+          <Button variant="secondary" size="sm" icon={RotateCcw} onClick={onReset} className="h-8">
             Reset
           </Button>
         )}
       </div>
-      <div className="flex flex-col gap-5">{children}</div>
+      <div className="flex flex-col gap-6 p-5">{children}</div>
     </Card>
   )
 }
@@ -55,7 +49,7 @@ export function ControlSection({ label, children, className }: ControlSectionPro
   return (
     <div
       className={cn(
-        'border-line/60 flex flex-col gap-4 border-t pt-4 first:border-t-0 first:pt-0',
+        'border-line flex flex-col gap-4 border-t-2 border-dashed pt-4 first:border-t-0 first:pt-0',
         className,
       )}
     >

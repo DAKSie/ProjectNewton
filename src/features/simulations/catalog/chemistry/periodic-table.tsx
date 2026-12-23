@@ -1,27 +1,22 @@
+import atomSymbolArt from '@/assets/art/atom-symbol.svg?raw'
+import {
+  ELEMENTS,
+  type ElementCategory,
+} from '@/features/simulations/catalog/chemistry/data/elements'
 import { createCanvas2DRenderer } from '@/features/simulations/engine/canvas2d'
 import { themeColor } from '@/features/simulations/engine/theme'
 import { defineSimulation } from '@/features/simulations/engine/types'
 
 /*
- * Periodic Table Explorer — scrub through the first 20 elements and watch
- * the Bohr model rebuild itself: electrons orbiting in shells (2, 8, 8, 2
+ * Periodic Table Explorer — scrub through the first 36 elements (real data
+ * from PubChem, see data/elements.ts) and watch
+ * the Bohr model rebuild itself: electrons orbiting in shells (2, 8, 18…
  * filling), with the element's position highlighted on a mini periodic
  * table. The animation makes electron configuration a moving picture rather
  * than a string of numbers.
  */
 
-interface ElementInfo {
-  z: number
-  symbol: string
-  name: string
-  mass: number
-  shells: number[]
-  category: string
-  group: number
-  period: number
-}
-
-const CATEGORY_COLORS: Record<string, string> = {
+const CATEGORY_COLORS: Record<ElementCategory, string> = {
   'alkali metal': 'oklch(0.62 0.19 30)',
   'alkaline earth': 'oklch(0.68 0.15 70)',
   'transition metal': 'oklch(0.6 0.1 250)',
@@ -32,208 +27,7 @@ const CATEGORY_COLORS: Record<string, string> = {
   'noble gas': 'oklch(0.65 0.17 340)',
 }
 
-const ELEMENTS: ElementInfo[] = [
-  {
-    z: 1,
-    symbol: 'H',
-    name: 'Hydrogen',
-    mass: 1.008,
-    shells: [1],
-    category: 'nonmetal',
-    group: 1,
-    period: 1,
-  },
-  {
-    z: 2,
-    symbol: 'He',
-    name: 'Helium',
-    mass: 4.003,
-    shells: [2],
-    category: 'noble gas',
-    group: 18,
-    period: 1,
-  },
-  {
-    z: 3,
-    symbol: 'Li',
-    name: 'Lithium',
-    mass: 6.94,
-    shells: [2, 1],
-    category: 'alkali metal',
-    group: 1,
-    period: 2,
-  },
-  {
-    z: 4,
-    symbol: 'Be',
-    name: 'Beryllium',
-    mass: 9.012,
-    shells: [2, 2],
-    category: 'alkaline earth',
-    group: 2,
-    period: 2,
-  },
-  {
-    z: 5,
-    symbol: 'B',
-    name: 'Boron',
-    mass: 10.81,
-    shells: [2, 3],
-    category: 'metalloid',
-    group: 13,
-    period: 2,
-  },
-  {
-    z: 6,
-    symbol: 'C',
-    name: 'Carbon',
-    mass: 12.011,
-    shells: [2, 4],
-    category: 'nonmetal',
-    group: 14,
-    period: 2,
-  },
-  {
-    z: 7,
-    symbol: 'N',
-    name: 'Nitrogen',
-    mass: 14.007,
-    shells: [2, 5],
-    category: 'nonmetal',
-    group: 15,
-    period: 2,
-  },
-  {
-    z: 8,
-    symbol: 'O',
-    name: 'Oxygen',
-    mass: 15.999,
-    shells: [2, 6],
-    category: 'nonmetal',
-    group: 16,
-    period: 2,
-  },
-  {
-    z: 9,
-    symbol: 'F',
-    name: 'Fluorine',
-    mass: 18.998,
-    shells: [2, 7],
-    category: 'halogen',
-    group: 17,
-    period: 2,
-  },
-  {
-    z: 10,
-    symbol: 'Ne',
-    name: 'Neon',
-    mass: 20.18,
-    shells: [2, 8],
-    category: 'noble gas',
-    group: 18,
-    period: 2,
-  },
-  {
-    z: 11,
-    symbol: 'Na',
-    name: 'Sodium',
-    mass: 22.99,
-    shells: [2, 8, 1],
-    category: 'alkali metal',
-    group: 1,
-    period: 3,
-  },
-  {
-    z: 12,
-    symbol: 'Mg',
-    name: 'Magnesium',
-    mass: 24.305,
-    shells: [2, 8, 2],
-    category: 'alkaline earth',
-    group: 2,
-    period: 3,
-  },
-  {
-    z: 13,
-    symbol: 'Al',
-    name: 'Aluminium',
-    mass: 26.982,
-    shells: [2, 8, 3],
-    category: 'post-transition',
-    group: 13,
-    period: 3,
-  },
-  {
-    z: 14,
-    symbol: 'Si',
-    name: 'Silicon',
-    mass: 28.085,
-    shells: [2, 8, 4],
-    category: 'metalloid',
-    group: 14,
-    period: 3,
-  },
-  {
-    z: 15,
-    symbol: 'P',
-    name: 'Phosphorus',
-    mass: 30.974,
-    shells: [2, 8, 5],
-    category: 'nonmetal',
-    group: 15,
-    period: 3,
-  },
-  {
-    z: 16,
-    symbol: 'S',
-    name: 'Sulfur',
-    mass: 32.06,
-    shells: [2, 8, 6],
-    category: 'nonmetal',
-    group: 16,
-    period: 3,
-  },
-  {
-    z: 17,
-    symbol: 'Cl',
-    name: 'Chlorine',
-    mass: 35.45,
-    shells: [2, 8, 7],
-    category: 'halogen',
-    group: 17,
-    period: 3,
-  },
-  {
-    z: 18,
-    symbol: 'Ar',
-    name: 'Argon',
-    mass: 39.948,
-    shells: [2, 8, 8],
-    category: 'noble gas',
-    group: 18,
-    period: 3,
-  },
-  {
-    z: 19,
-    symbol: 'K',
-    name: 'Potassium',
-    mass: 39.098,
-    shells: [2, 8, 8, 1],
-    category: 'alkali metal',
-    group: 1,
-    period: 4,
-  },
-  {
-    z: 20,
-    symbol: 'Ca',
-    name: 'Calcium',
-    mass: 40.078,
-    shells: [2, 8, 8, 2],
-    category: 'alkaline earth',
-    group: 2,
-    period: 4,
-  },
-]
+const byZ = (z: number) => ELEMENTS[z - 1] ?? ELEMENTS[0]!
 
 interface AtomState {
   angle: number
@@ -250,9 +44,9 @@ export default defineSimulation<AtomState, AtomParams>({
   subjectId: 'chemistry',
   title: 'Periodic Table Explorer',
   summary:
-    'Scrub through the first 20 elements and watch electron shells fill — 2, 8, 8 — as the Bohr atom rebuilds live.',
+    'Step through the first 36 elements and watch electron shells fill as the atom rebuilds — from hydrogen to krypton.',
   description:
-    'Slide through hydrogen to calcium and watch electrons populate shells one by one. The mini periodic table shows why the table has the shape it does: each row is a shell being filled.',
+    'Step from hydrogen to krypton and watch electrons fill their shells one by one. The mini periodic table shows why the table has its shape: each row is a shell being filled.',
   difficulty: 'beginner',
 
   parameters: [
@@ -261,7 +55,7 @@ export default defineSimulation<AtomState, AtomParams>({
       id: 'atomicNumber',
       label: 'Atomic number (Z)',
       min: 1,
-      max: 20,
+      max: 36,
       step: 1,
       defaultValue: 6,
     },
@@ -284,9 +78,38 @@ export default defineSimulation<AtomState, AtomParams>({
     return state
   },
 
+  missions: [
+    {
+      id: 'noble',
+      title: 'Build an atom with a completely full outer shell',
+      hint: 'Full outer shells belong to the noble gases, at the far right of the table.',
+      check: (_s, p) => byZ(p.atomicNumber).category === 'noble gas',
+    },
+    {
+      id: 'iron',
+      title: 'Find the metal that carries oxygen in your blood',
+      hint: 'It is iron (Fe), and it has 26 electrons.',
+      check: (_s, p) => byZ(p.atomicNumber).symbol === 'Fe',
+    },
+    {
+      id: 'liquid',
+      title: 'Find the only element here that is a liquid',
+      hint: 'Almost everything is a solid or a gas at room temperature. Look near the end of the list!',
+      check: (_s, p) => byZ(p.atomicNumber).state === 'liquid',
+    },
+  ],
+
+  intro: {
+    art: atomSymbolArt,
+    hook: 'Build every atom from hydrogen to krypton!',
+    steps: [
+      { target: 'param:atomicNumber', text: 'Add a proton — and an electron joins!', doIt: true },
+    ],
+  },
+
   createRenderer: createCanvas2DRenderer<AtomState, AtomParams>({
     draw(ctx, view, state, params) {
-      const element = ELEMENTS[params.atomicNumber - 1] ?? ELEMENTS[0]!
+      const element = byZ(params.atomicNumber)
       const line = themeColor('--line')
       const ink = themeColor('--ink')
       const faint = themeColor('--ink-faint')
@@ -294,31 +117,29 @@ export default defineSimulation<AtomState, AtomParams>({
       const categoryColor = CATEGORY_COLORS[element.category] ?? accent
 
       const tableHeight = params.showTable ? Math.min(view.height * 0.3, 150) : 0
+      // Facts sit on top; the atom takes whatever space is left above the table.
+      const factsHeight = 92
       const atomCx = view.width / 2
-      const atomCy = (view.height - tableHeight) / 2
-      const maxRadius = Math.min(atomCx, atomCy) - 24
-
-      // Nucleus
-      ctx.fillStyle = categoryColor
-      ctx.beginPath()
-      ctx.arc(atomCx, atomCy, 22, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.fillStyle = 'white'
-      ctx.font = '700 15px Inter, sans-serif'
-      ctx.textAlign = 'center'
-      ctx.textBaseline = 'middle'
-      ctx.fillText(element.symbol, atomCx, atomCy)
-      ctx.textBaseline = 'alphabetic'
+      const atomCy = factsHeight + (view.height - tableHeight - factsHeight) / 2
+      const maxRadius = Math.max(
+        24,
+        Math.min(view.width / 2, (view.height - tableHeight - factsHeight) / 2) - 6,
+      )
+      const nucleus = Math.min(22, Math.max(11, maxRadius * 0.22))
+      const firstShell = nucleus + 12
+      const shellGap = (maxRadius - firstShell) / Math.max(element.shells.length - 1, 1)
+      const electronR = Math.min(4.5, Math.max(2.5, shellGap * 0.3))
 
       // Shells + electrons
-      const shellGap = (maxRadius - 40) / Math.max(element.shells.length, 1)
       element.shells.forEach((electronCount, shellIndex) => {
-        const radius = 44 + shellIndex * shellGap
+        const radius = firstShell + shellIndex * shellGap
         ctx.strokeStyle = line
-        ctx.lineWidth = 1
+        ctx.globalAlpha = 0.5
+        ctx.lineWidth = 1.5
         ctx.beginPath()
         ctx.arc(atomCx, atomCy, radius, 0, Math.PI * 2)
         ctx.stroke()
+        ctx.globalAlpha = 1
 
         // Inner shells orbit faster; alternate direction for depth.
         const direction = shellIndex % 2 === 0 ? 1 : -1
@@ -330,7 +151,7 @@ export default defineSimulation<AtomState, AtomParams>({
           ctx.arc(
             atomCx + Math.cos(theta) * radius,
             atomCy + Math.sin(theta) * radius,
-            4.5,
+            electronR,
             0,
             Math.PI * 2,
           )
@@ -338,17 +159,37 @@ export default defineSimulation<AtomState, AtomParams>({
         }
       })
 
-      // Element facts
+      // Nucleus (drawn last so it sits on top), outlined like every stage object.
+      ctx.fillStyle = categoryColor
+      ctx.strokeStyle = '#111'
+      ctx.lineWidth = 2.5
+      ctx.beginPath()
+      ctx.arc(atomCx, atomCy, nucleus, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.stroke()
+      ctx.fillStyle = 'white'
+      ctx.font = `700 ${Math.round(nucleus * 0.75)}px Fredoka, Andika, sans-serif`
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText(element.symbol, atomCx, atomCy)
+      ctx.textBaseline = 'alphabetic'
+
+      // Element facts (top-left), short enough for a 375px-wide phone.
       ctx.textAlign = 'left'
       ctx.fillStyle = ink
-      ctx.font = '600 16px Inter, sans-serif'
-      ctx.fillText(`${element.name} (${element.z})`, 20, 30)
+      ctx.font = '700 19px Fredoka, Andika, sans-serif'
+      ctx.fillText(`${element.name} · ${element.z} electrons`, 14, 26)
       ctx.fillStyle = faint
-      ctx.font = '12px Inter, sans-serif'
-      ctx.fillText(`mass ${element.mass} u`, 20, 50)
-      ctx.fillText(`shells ${element.shells.join(', ')}`, 20, 66)
+      ctx.font = '700 13px Andika, sans-serif'
+      ctx.fillText(`shells ${element.shells.join(' · ')}   mass ${element.mass} u`, 14, 46)
+      ctx.fillText(
+        `${element.state} at room temp · ${element.discovered === 'Ancient' ? 'known since ancient times' : `found ${element.discovered}`}`,
+        14,
+        64,
+      )
       ctx.fillStyle = categoryColor
-      ctx.fillText(element.category, 20, 82)
+      ctx.font = '700 14px Andika, sans-serif'
+      ctx.fillText(element.category, 14, 83)
 
       // Mini periodic table
       if (params.showTable) {
@@ -368,7 +209,7 @@ export default defineSimulation<AtomState, AtomParams>({
           ctx.globalAlpha = 1
           if (cell >= 16) {
             ctx.fillStyle = isCurrent ? 'white' : faint
-            ctx.font = `${isCurrent ? '700' : '400'} ${Math.floor(cell * 0.42)}px Inter, sans-serif`
+            ctx.font = `${isCurrent ? '700' : '400'} ${Math.floor(cell * 0.42)}px Andika, sans-serif`
             ctx.textAlign = 'center'
             ctx.fillText(el.symbol, x + cell / 2, y + cell * 0.68)
           }
@@ -385,7 +226,7 @@ export default defineSimulation<AtomState, AtomParams>({
       </span>
     ),
     description:
-      'Shell n holds at most 2n² electrons: 2, 8, 18, 32… For the first 20 elements the filling order you see is 2, 8, 8, 2 — the third shell pauses at 8 while the fourth begins.',
+      'Shell n holds at most 2n² electrons: 2, 8, 18, 32… Up to calcium the third shell pauses at 8 while the fourth begins; from scandium (21) to zinc (30) it fills back up to 18 — those are the transition metals.',
     variables: [
       { symbol: 'n', name: 'Shell number (1 = innermost)' },
       { symbol: '2n²', name: 'Maximum electrons in shell n' },
@@ -420,11 +261,13 @@ export default defineSimulation<AtomState, AtomParams>({
       <p>
         <strong>Model honesty:</strong> the Bohr model is a teaching model. Electrons are not
         planets on circular tracks — real orbitals are probability clouds (s, p, d). It still
-        predicts shell counts and reactivity trends correctly for Z ≤ 20.
+        predicts shell counts and reactivity trends well for Z ≤ 20; for the transition metals it is
+        only a rough guide.
       </p>
       <p>
-        <strong>Why 2, 8, 8 and not 2, 8, 18?</strong> The 4s subshell fills before 3d — a good
-        extension topic for advanced students heading into transition metals.
+        <strong>Why 2, 8, 8 and not 2, 8, 18?</strong> The 4s subshell fills before 3d — step from
+        calcium (20) to zinc (30) and watch the third shell refill from 8 to 18. A good extension
+        topic for advanced students heading into transition metals.
       </p>
     </>
   ),

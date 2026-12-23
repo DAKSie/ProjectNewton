@@ -10,20 +10,23 @@ export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger'
 export type ButtonSize = 'sm' | 'md' | 'lg' | 'icon'
 
 const base =
-  'focus-ring inline-flex shrink-0 items-center justify-center gap-2 rounded-full font-medium transition-all duration-200 select-none active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50'
+  'focus-ring rounded-field font-display inline-flex shrink-0 items-center justify-center gap-2 font-semibold select-none disabled:pointer-events-none disabled:opacity-50'
 
+/* Filled variants are pressable boxes; ghost stays flat for dense toolbars. */
 const variants: Record<ButtonVariant, string> = {
-  primary: 'bg-ink text-surface shadow-lg shadow-ink/10 hover:opacity-90 dark:shadow-black/30',
-  secondary: 'glass text-ink hover:bg-surface-raised',
-  ghost: 'text-ink-muted hover:bg-accent-soft hover:text-ink',
-  danger: 'bg-danger text-white shadow-lg shadow-danger/20 hover:opacity-90',
+  primary: 'border-line bg-highlight text-on-color shadow-brutal pressable border-2',
+  secondary: 'border-line bg-surface-raised text-ink shadow-brutal pressable border-2',
+  ghost:
+    'text-ink border-2 border-transparent transition-colors hover:border-line hover:bg-accent-soft',
+  danger: 'border-line bg-danger text-surface shadow-brutal pressable border-2',
 }
 
+/* Kid-sized: 48px is the floor for anything tappable, primary actions get 56–64px. */
 const sizes: Record<ButtonSize, string> = {
-  sm: 'h-9 px-4 text-caption',
-  md: 'h-11 px-6 text-caption',
-  lg: 'h-12 px-7 text-body',
-  icon: 'size-10',
+  sm: 'h-10 px-4 text-caption',
+  md: 'h-12 px-5 text-body',
+  lg: 'h-16 px-8 text-xl',
+  icon: 'size-12',
 }
 
 function buttonClasses(

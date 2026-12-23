@@ -1,3 +1,4 @@
+import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import type { QuizQuestion } from '@/components/lab'
@@ -76,6 +77,8 @@ export interface SimulationRenderer<S = unknown, P extends ParameterValues = Par
   /** Called every animation frame with the latest physics state. */
   draw: (state: S, params: P, time: number) => void
   unmount: () => void
+  /** The part the student has tapped/pinned (interactive diagrams), for missions. */
+  selection?: () => string | null
 }
 
 export type RendererFactory<
@@ -112,6 +115,62 @@ export interface FormulaSpec {
   variables?: Array<{ symbol: ReactNode; name: string; unit?: string }>
 }
 
+/* ---- Game layer: missions and actions --------------------------------------- */
+
+export interface MissionContext {
+  /** Part the student has tapped on an interactive diagram, if any. */
+  selected: string | null
+  /** Simulation clock (s). */
+  time: number
+}
+
+/**
+ * One goal = one star. Checked live against the real simulation state, so a
+ * mission is only complete when the science actually happened on the stage.
+ */
+export interface MissionSpec<S = unknown, P = ParameterValues> {
+  id: string
+  /** Short goal in kid language: "Hit the target!" */
+  title: string
+  /** One-line nudge, shown on request. */
+  hint: string
+  check: (state: S, params: P, ctx: MissionContext) => boolean
+}
+
+/** A big on-stage button that acts on the running experiment ("Fire!", "Add a drop"). */
+export interface ActionSpec<S = unknown, P = ParameterValues> {
+  id: string
+  label: string
+  icon?: LucideIcon
+  /** CSS background color; defaults to the highlight yellow. */
+  color?: string
+  /** Start a fresh run (clock and graphs reset) before applying run(). */
+  restart?: boolean
+  run: (state: S, params: P) => S
+}
+
+/**
+ * One coach-mark of an activity's introduction. Points at a real control and
+ * says one short thing; with `doIt` it advances when the kid actually uses
+ * that control (learn by doing), otherwise via a "Got it" button.
+ */
+export interface IntroStep {
+  /** 'stage' | 'actions' | `action:<id>` | `param:<id>` | 'mission' | 'tabs' */
+  target: string
+  text: string
+  doIt?: boolean
+}
+
+/** How an activity introduces itself the first time it is opened. */
+export interface IntroSpec {
+  /** Raw SVG markup of the title-card art (src/assets/art). */
+  art: string
+  /** One-line hook: "Can you land the ball on the flag?" */
+  hook: string
+  /** 2–3 coach steps; the first mission is pointed out automatically after. */
+  steps: IntroStep[]
+}
+
 /* ---- The definition itself ------------------------------------------------ */
 
 export interface SimulationDefinition<S = unknown, P extends ParameterValues = ParameterValues> {
@@ -128,9 +187,9 @@ export interface SimulationDefinition<S = unknown, P extends ParameterValues = P
   /**
    * When true, any parameter change re-initializes the physics state (e.g. a
    * projectile must relaunch). When false, parameters apply live mid-run
-   * (e.g. changing gravity on a pendulum).
+   * (e.g. changing gravity on a pendulum). A list resets only for those ids.
    */
-  resetOnParamChange?: boolean
+  resetOnParamChange?: boolean | Array<keyof P & string>
 
   /* Physics logic — pure functions, trivially unit-testable */
   init: (params: P) => S
@@ -148,6 +207,12 @@ export interface SimulationDefinition<S = unknown, P extends ParameterValues = P
   graphs?: Array<GraphSpec<S>>
   /** Shown only when Teacher Mode is enabled. */
   teacherNotes?: ReactNode
+
+  /* Game layer */
+  /** Exactly three goals — each one earns a star. */
+  missions?: Array<MissionSpec<S, P>>
+  actions?: Array<ActionSpec<S, P>>
+  intro?: IntroSpec
 }
 
 /**

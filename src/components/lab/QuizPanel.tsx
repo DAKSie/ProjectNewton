@@ -20,7 +20,25 @@ interface QuizPanelProps {
   questions: QuizQuestion[]
   /** Teacher mode: highlights the correct option before answering. */
   revealAnswers?: boolean
+  /** Called once per attempt when the results screen is reached. */
+  onComplete?: (score: number, total: number) => void
   className?: string
+}
+
+/** Fresh option order per attempt so students learn content, not answer positions. */
+function shuffleQuestions(questions: QuizQuestion[]): QuizQuestion[] {
+  return questions.map((q) => {
+    const order = q.options.map((_, i) => i)
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1))
+      ;[order[i], order[j]] = [order[j]!, order[i]!]
+    }
+    return {
+      ...q,
+      options: order.map((i) => q.options[i]!),
+      correctIndex: order.indexOf(q.correctIndex),
+    }
+  })
 }
 
 /**
@@ -29,11 +47,13 @@ interface QuizPanelProps {
  * question sets; all interaction state lives inside.
  */
 export function QuizPanel({
-  title = 'Check your understanding',
-  questions,
+  title = 'Quiz time!',
+  questions: source,
   revealAnswers = false,
+  onComplete,
   className,
 }: QuizPanelProps) {
+  const [questions, setQuestions] = useState(() => shuffleQuestions(source))
   const [index, setIndex] = useState(0)
   const [selected, setSelected] = useState<number | null>(null)
   const [score, setScore] = useState(0)
@@ -51,6 +71,7 @@ export function QuizPanel({
   const next = () => {
     if (index + 1 >= questions.length) {
       setFinished(true)
+      onComplete?.(score, questions.length)
     } else {
       setIndex((i) => i + 1)
       setSelected(null)
@@ -58,6 +79,7 @@ export function QuizPanel({
   }
 
   const restart = () => {
+    setQuestions(shuffleQuestions(source))
     setIndex(0)
     setSelected(null)
     setScore(0)
@@ -70,10 +92,10 @@ export function QuizPanel({
     <Card className={className}>
       <div className="mb-5 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <span className="bg-accent-soft text-accent flex size-8 items-center justify-center rounded-full">
+          <span className="border-line bg-biology text-on-color rounded-field flex size-9 items-center justify-center border-2">
             <Icon icon={GraduationCap} />
           </span>
-          <h2 className="text-body font-semibold">{title}</h2>
+          <h2 className="text-title">{title}</h2>
         </div>
         {!finished && (
           <Badge variant="accent">
@@ -113,7 +135,7 @@ export function QuizPanel({
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3, ease: easeFluid }}
           >
-            <p className="text-body mb-4 font-medium">{question.prompt}</p>
+            <p className="text-body mb-4 font-bold">{question.prompt}</p>
 
             <div className="flex flex-col gap-2">
               {question.options.map((option, i) => {
@@ -126,20 +148,23 @@ export function QuizPanel({
                     onClick={() => choose(i)}
                     disabled={answered}
                     className={cn(
-                      'focus-ring rounded-field text-caption flex items-center justify-between gap-3 border px-4 py-3 text-left font-medium transition-all duration-200',
+                      'focus-ring border-line rounded-field text-body flex items-center justify-between gap-3 border-2 px-4 py-3 text-left font-bold',
                       !answered &&
-                        (revealAnswers && isCorrect
-                          ? 'border-success/60 bg-success-soft/50 cursor-pointer'
-                          : 'border-line hover:border-ink-faint hover:bg-accent-soft/50 cursor-pointer'),
-                      answered && isCorrect && 'border-success bg-success-soft text-success',
-                      answered &&
-                        isSelected &&
-                        !isCorrect &&
-                        'border-danger bg-danger-soft text-danger',
-                      answered && !isSelected && !isCorrect && 'border-line opacity-50',
+                        cn(
+                          'bg-surface-raised shadow-brutal-sm pressable cursor-pointer',
+                          revealAnswers && isCorrect && 'bg-success-soft',
+                        ),
+                      answered && isCorrect && 'bg-success-soft shadow-brutal-sm',
+                      answered && isSelected && !isCorrect && 'bg-danger-soft',
+                      answered && !isSelected && !isCorrect && 'opacity-50',
                     )}
                   >
-                    {option}
+                    <span className="flex items-center gap-3">
+                      <span className="border-line bg-surface rounded-field flex size-7 shrink-0 items-center justify-center border-2 font-mono text-sm">
+                        {String.fromCharCode(65 + i)}
+                      </span>
+                      {option}
+                    </span>
                     {(answered || revealAnswers) && isCorrect && <Icon icon={Check} />}
                     {answered && isSelected && !isCorrect && <Icon icon={X} />}
                   </button>
@@ -156,11 +181,17 @@ export function QuizPanel({
                   transition={{ duration: 0.25, ease: easeFluid }}
                   className="overflow-hidden"
                 >
-                  {question.explanation && (
-                    <p className="text-caption text-ink-muted bg-accent-soft/50 rounded-field mt-4 px-4 py-3 leading-relaxed">
-                      {question.explanation}
+                  <div
+                    role="status"
+                    className="bg-accent-soft border-line rounded-field text-body mt-4 border-2 px-4 py-3"
+                  >
+                    <p className="mb-1 font-bold">
+                      {selected === question.correctIndex
+                        ? 'Correct!'
+                        : `Not quite — the answer is ${String.fromCharCode(65 + question.correctIndex)}.`}
                     </p>
-                  )}
+                    {question.explanation && <p>{question.explanation}</p>}
+                  </div>
                   <div className="mt-4 flex justify-end">
                     <Button size="sm" onClick={next}>
                       {index + 1 >= questions.length ? 'See results' : 'Next question'}

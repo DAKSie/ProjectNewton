@@ -37,17 +37,17 @@ export function FormulaCard({
         <h3 className="text-title">{name}</h3>
       </div>
 
-      <div className="bg-accent-soft/60 rounded-panel flex items-center justify-center px-6 py-6">
-        <span className="text-ink text-2xl font-medium tracking-wide italic">{formula}</span>
+      <div className="border-line bg-surface rounded-panel flex items-center justify-center border-2 border-dashed px-6 py-7">
+        <span className="text-ink font-display text-2xl font-semibold text-balance">{formula}</span>
       </div>
 
-      {description && <p className="text-caption text-ink-muted leading-relaxed">{description}</p>}
+      {description && <p className="text-caption text-ink-muted">{description}</p>}
 
       {variables && variables.length > 0 && (
-        <dl className="border-line/60 grid gap-2 border-t pt-4">
+        <dl className="border-line grid gap-2 border-t-2 pt-4">
           {variables.map((variable, i) => (
             <div key={i} className="flex items-baseline gap-3">
-              <dt className="text-ink w-10 shrink-0 font-mono text-sm font-semibold italic">
+              <dt className="text-ink bg-accent-soft border-line rounded-field min-w-10 shrink-0 border-2 px-1.5 text-center font-mono text-sm font-bold">
                 {variable.symbol}
               </dt>
               <dd className="text-caption text-ink-muted">

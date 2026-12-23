@@ -24,6 +24,14 @@ interface GraphCardProps {
 const W = 600
 const PAD = 12
 
+/** Compact axis/readout number: 3 significant figures, no exponent noise. */
+function formatTick(v: number): string {
+  if (!Number.isFinite(v)) return '—'
+  const abs = Math.abs(v)
+  if (abs !== 0 && (abs >= 1e5 || abs < 1e-3)) return v.toExponential(1)
+  return String(Number(v.toPrecision(3)))
+}
+
 function toPath(points: GraphSeries['points'], bounds: ReturnType<typeof getBounds>, h: number) {
   return points
     .map((p, i) => {
@@ -69,18 +77,26 @@ export function GraphCard({
           <CardTitle className="text-body font-semibold">{title}</CardTitle>
           {description && <CardDescription className="mt-0.5">{description}</CardDescription>}
         </div>
-        {series.length > 1 && (
+        {hasData && (
           <div className="flex flex-wrap items-center gap-3">
-            {series.map((s) => (
-              <span key={s.id} className="text-caption text-ink-muted flex items-center gap-1.5">
-                <span
-                  className="size-2 rounded-full"
-                  style={{ background: s.color ?? 'var(--accent)' }}
-                  aria-hidden
-                />
-                {s.label}
-              </span>
-            ))}
+            {series.map((s) => {
+              const last = s.points[s.points.length - 1]
+              return (
+                <span key={s.id} className="text-caption flex items-center gap-1.5 font-medium">
+                  <span
+                    className="border-line size-2.5 border"
+                    style={{ background: s.color ?? 'var(--accent)' }}
+                    aria-hidden
+                  />
+                  {s.label}
+                  {last && (
+                    <span className="text-ink-muted font-mono tabular-nums">
+                      {formatTick(last.y)}
+                    </span>
+                  )}
+                </span>
+              )
+            })}
           </div>
         )}
       </CardHeader>
@@ -88,36 +104,45 @@ export function GraphCard({
       {yLabel && <span className="overline-label">{yLabel}</span>}
 
       {hasData && bounds ? (
-        <svg
-          viewBox={`0 0 ${W} ${height}`}
-          className="w-full"
-          role="img"
-          aria-label={`${title} graph`}
-        >
-          {/* Dotted horizontal gridlines */}
-          {[0.25, 0.5, 0.75].map((f) => (
-            <line
-              key={f}
-              x1={PAD}
-              x2={W - PAD}
-              y1={height * f}
-              y2={height * f}
-              stroke="var(--line)"
-              strokeDasharray="2 6"
-            />
-          ))}
-          {series.map((s) => (
-            <path
-              key={s.id}
-              d={toPath(s.points, bounds, height)}
-              fill="none"
-              stroke={s.color ?? 'var(--accent)'}
-              strokeWidth={2}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          ))}
-        </svg>
+        <div className="flex gap-2">
+          <div
+            className="text-ink-muted flex flex-col justify-between py-1 text-right font-mono text-[11px] tabular-nums"
+            aria-hidden
+          >
+            <span>{formatTick(bounds.minY + bounds.spanY)}</span>
+            <span>{formatTick(bounds.minY)}</span>
+          </div>
+          <svg
+            viewBox={`0 0 ${W} ${height}`}
+            className="min-w-0 flex-1"
+            role="img"
+            aria-label={`${title} graph`}
+          >
+            {/* Dotted horizontal gridlines */}
+            {[0.25, 0.5, 0.75].map((f) => (
+              <line
+                key={f}
+                x1={PAD}
+                x2={W - PAD}
+                y1={height * f}
+                y2={height * f}
+                stroke="var(--line)"
+                strokeDasharray="2 6"
+              />
+            ))}
+            {series.map((s) => (
+              <path
+                key={s.id}
+                d={toPath(s.points, bounds, height)}
+                fill="none"
+                stroke={s.color ?? 'var(--accent)'}
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            ))}
+          </svg>
+        </div>
       ) : (
         <div
           className="text-ink-faint flex flex-col items-center justify-center gap-2"
@@ -128,6 +153,15 @@ export function GraphCard({
         </div>
       )}
 
+      {hasData && bounds && (
+        <div
+          className="text-ink-muted flex justify-between pl-10 font-mono text-[11px] tabular-nums"
+          aria-hidden
+        >
+          <span>{formatTick(bounds.minX)}</span>
+          <span>{formatTick(bounds.minX + bounds.spanX)}</span>
+        </div>
+      )}
       {xLabel && <span className="overline-label self-end">{xLabel}</span>}
     </Card>
   )

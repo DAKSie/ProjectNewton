@@ -16,7 +16,7 @@ export function ThemeToggle() {
 
   return (
     <div
-      className="glass flex items-center gap-0.5 rounded-full p-1"
+      className="border-line bg-surface-raised rounded-field flex items-center gap-0.5 border-2 p-0.5"
       role="radiogroup"
       aria-label="Theme"
     >
@@ -30,13 +30,13 @@ export function ThemeToggle() {
           title={label}
           onClick={() => setTheme(value)}
           className={cn(
-            'flex size-7 items-center justify-center rounded-full transition-all duration-200',
+            'focus-ring flex size-8 items-center justify-center rounded-[3px] transition-colors',
             theme === value
-              ? 'bg-surface-raised text-ink shadow-sm'
-              : 'text-ink-faint hover:text-ink-muted',
+              ? 'bg-highlight text-on-color'
+              : 'text-ink-muted hover:bg-accent-soft hover:text-ink',
           )}
         >
-          <Icon className="size-3.5" />
+          <Icon className="size-4" strokeWidth={2.25} />
         </button>
       ))}
     </div>

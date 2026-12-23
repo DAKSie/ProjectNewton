@@ -18,6 +18,24 @@ export type SimulationStatus = 'running' | 'paused'
 
 export const SPEED_OPTIONS = [0.25, 0.5, 1, 2, 4] as const
 
+/**
+ * Action ids pressed on the stage ("Fire!"), drained by the runner each frame.
+ * A plain array, not store state: pressing a button must not re-render anything.
+ */
+export const actionQueue: string[] = []
+
+/**
+ * Take the next pressed action off the queue: undefined when the queue is
+ * empty, null when the id matches none of this simulation's actions.
+ */
+export function takeAction<A extends { id: string }>(
+  actions: A[] | undefined,
+): A | null | undefined {
+  if (actionQueue.length === 0) return undefined
+  const id = actionQueue.shift()
+  return actions?.find((a) => a.id === id) ?? null
+}
+
 /** Hard cap per series so long-running simulations can't grow unbounded. */
 const MAX_GRAPH_POINTS = 1200
 
@@ -58,6 +76,8 @@ interface SimulationEngineState {
   beginRun: () => void
   /** Called by the runner when isFinished() reports completion. */
   finishRun: () => void
+  /** Continue a finished/paused run in place (an action changed the state). */
+  resumeRun: () => void
   /** Batched by the runner at sample rate. */
   pushSamples: (time: number, samples: Record<string, GraphPoint>) => void
 }
@@ -73,7 +93,8 @@ export const useSimulationStore = create<SimulationEngineState>()((set) => ({
   graphData: {},
   resetToken: 0,
 
-  configure: (defaults) =>
+  configure: (defaults) => {
+    actionQueue.length = 0
     set({
       status: 'running',
       time: 0,
@@ -83,7 +104,8 @@ export const useSimulationStore = create<SimulationEngineState>()((set) => ({
       finished: false,
       graphData: {},
       resetToken: 0,
-    }),
+    })
+  },
 
   play: () => set({ status: 'running' }),
   pause: () => set({ status: 'paused' }),
@@ -129,8 +151,12 @@ export const useSimulationStore = create<SimulationEngineState>()((set) => ({
 
   finishRun: () => set({ status: 'paused', finished: true }),
 
+  resumeRun: () => set({ status: 'running', finished: false }),
+
   pushSamples: (time, samples) =>
     set((s) => {
+      // No graphs: just tick the clock (keeps the toolbar time moving).
+      if (Object.keys(samples).length === 0) return { time }
       const graphData = { ...s.graphData }
       for (const [key, point] of Object.entries(samples)) {
         const series = graphData[key] ?? []

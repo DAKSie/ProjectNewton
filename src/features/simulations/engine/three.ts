@@ -17,6 +17,10 @@ export interface ThreeContext {
   scene: THREE.Scene
   camera: THREE.PerspectiveCamera
   renderer: THREE.WebGLRenderer
+  /** Rotation (radians) the student has dragged in; add it to your model's rotation. */
+  drag: { x: number; y: number }
+  /** HTML layer over the canvas for labels (top-left, pointer-events: none). */
+  overlay: HTMLDivElement
 }
 
 interface ThreeOptions<S, P extends ParameterValues> {
@@ -44,7 +48,7 @@ export function createThreeRenderer<S, P extends ParameterValues>(
       mount(container) {
         const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
-        renderer.domElement.className = 'block h-full w-full'
+        renderer.domElement.className = 'absolute inset-0 block h-full w-full'
         container.appendChild(renderer.domElement)
 
         const scene = new THREE.Scene()
@@ -52,8 +56,33 @@ export function createThreeRenderer<S, P extends ParameterValues>(
         camera.position.set(...(options.cameraPosition ?? [6, 4, 8]))
         camera.lookAt(0, 0, 0)
 
-        ctx = { scene, camera, renderer }
+        const overlay = document.createElement('div')
+        overlay.className =
+          'text-ink bg-surface-raised/85 border-line rounded-field pointer-events-none absolute top-2 left-2 max-w-[calc(100%-1rem)] border-2 px-2.5 py-1 font-bold leading-snug empty:hidden'
+        container.appendChild(overlay)
+
+        ctx = { scene, camera, renderer, drag: { x: 0, y: 0 }, overlay }
         cleanup = options.setup(ctx) ?? undefined
+
+        // Drag to rotate. pan-y keeps vertical swipes scrolling the page on
+        // phones; horizontal drags (and any mouse drag) turn the model.
+        const el = renderer.domElement
+        el.style.touchAction = 'pan-y'
+        el.style.cursor = 'grab'
+        let last: { x: number; y: number } | null = null
+        el.addEventListener('pointerdown', (e) => {
+          last = { x: e.clientX, y: e.clientY }
+          el.setPointerCapture(e.pointerId)
+        })
+        el.addEventListener('pointermove', (e) => {
+          if (!last || !ctx) return
+          ctx.drag.y += (e.clientX - last.x) * 0.012
+          ctx.drag.x = THREE.MathUtils.clamp(ctx.drag.x + (e.clientY - last.y) * 0.012, -1.2, 1.2)
+          last = { x: e.clientX, y: e.clientY }
+        })
+        const end = () => (last = null)
+        el.addEventListener('pointerup', end)
+        el.addEventListener('pointercancel', end)
       },
 
       resize({ width, height }) {
@@ -75,8 +104,50 @@ export function createThreeRenderer<S, P extends ParameterValues>(
         ctx.scene.clear()
         ctx.renderer.dispose()
         ctx.renderer.domElement.remove()
+        ctx.overlay.remove()
         ctx = null
       },
     }
   }
+}
+
+/* ---- Cartoon look shared by 3D simulations: toon shading + ink outlines ---- */
+
+const INK = 0x111111
+
+/** Three-step toon ramp: flat, cartoon-like shading. */
+export function toonRamp(): THREE.DataTexture {
+  const ramp = new THREE.DataTexture(new Uint8Array([90, 175, 255]), 3, 1, THREE.RedFormat)
+  ramp.minFilter = THREE.NearestFilter
+  ramp.magFilter = THREE.NearestFilter
+  ramp.needsUpdate = true
+  return ramp
+}
+
+/** A mesh plus its inverted-hull outline (a slightly bigger black back-face copy). */
+export function outlined(
+  geometry: THREE.BufferGeometry,
+  color: number,
+  ramp: THREE.Texture,
+  grow: number,
+): THREE.Group {
+  const g = new THREE.Group()
+  g.add(new THREE.Mesh(geometry, new THREE.MeshToonMaterial({ color, gradientMap: ramp })))
+  const hull = new THREE.Mesh(
+    geometry,
+    new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide }),
+  )
+  hull.scale.setScalar(grow)
+  g.add(hull)
+  return g
+}
+
+export function disposeGroup(group: THREE.Group) {
+  group.traverse((obj) => {
+    if (obj instanceof THREE.Mesh) {
+      obj.geometry.dispose()
+      ;(obj.material as THREE.Material).dispose()
+    }
+  })
+  group.clear()
 }

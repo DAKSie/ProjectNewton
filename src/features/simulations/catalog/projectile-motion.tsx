@@ -1,13 +1,15 @@
+import bullseyeArt from '@/assets/art/bullseye.svg?raw'
+import { Rocket } from 'lucide-react'
+
 import { createCanvas2DRenderer } from '@/features/simulations/engine/canvas2d'
 import { themeColor } from '@/features/simulations/engine/theme'
 import { defineSimulation } from '@/features/simulations/engine/types'
 
 /*
- * Projectile Motion — the engine's reference simulation.
- *
- * This file is the complete recipe for adding a simulation to SciLab:
- * pure physics (init/step), a draw function, and declarative content.
- * Everything else — toolbar, controls, graphs, quiz, layout — is engine.
+ * Projectile Motion — a cannon game on top of the real kinematics. Aim with
+ * speed/angle/gravity, press Fire!, and try to land on the target. Physics is
+ * the textbook model (constant g, no air), integrated with semi-implicit Euler;
+ * the landing point is interpolated exactly so hits are judged fairly.
  */
 
 interface ProjectileState {
@@ -17,7 +19,10 @@ interface ProjectileState {
   vy: number
   /** Mutated in place (not copied per step) to keep stepping allocation-free. */
   trail: Array<{ x: number; y: number }>
+  launched: boolean
   landed: boolean
+  /** Highest point reached this shot (m). */
+  maxY: number
 }
 
 type ProjectileParams = {
@@ -29,13 +34,23 @@ type ProjectileParams = {
 
 const DEG = Math.PI / 180
 const TRAIL_SPACING = 0.35 // meters between recorded trail points
+export const TARGET_X = 60 // m
+const TARGET_HALF = 3 // the mat spans 57–63 m
+
+export function onTarget(state: ProjectileState): boolean {
+  return state.landed && Math.abs(state.x - TARGET_X) <= TARGET_HALF
+}
+
+function ready(): ProjectileState {
+  return { x: 0, y: 0, vx: 0, vy: 0, trail: [], launched: false, landed: false, maxY: 0 }
+}
 
 export default defineSimulation<ProjectileState, ProjectileParams>({
   id: 'projectile-motion',
   subjectId: 'physics',
   title: 'Projectile Motion',
   summary:
-    'Launch a projectile, tune its speed and angle, and watch the parabola — with live height and velocity graphs.',
+    'Aim a cannon, press Fire, and hit the target — then see why every flight is a parabola.',
   description:
     'Fire a projectile and dissect its flight: how launch speed, angle, and gravity shape the trajectory, and why the path is always a parabola.',
   difficulty: 'beginner',
@@ -71,22 +86,31 @@ export default defineSimulation<ProjectileState, ProjectileParams>({
       unit: 'm/s²',
       defaultValue: 9.8,
     },
-    { kind: 'toggle', id: 'trail', label: 'Show trajectory trail', defaultValue: true },
+    { kind: 'toggle', id: 'trail', label: 'Show the flight path', defaultValue: true },
   ],
-  // A projectile can't change speed mid-flight — new parameters mean relaunch.
+  // New aim = the ball goes back into the cannon, ready to fire again.
   resetOnParamChange: true,
 
-  init: (params) => ({
-    x: 0,
-    y: 0,
-    vx: params.speed * Math.cos(params.angle * DEG),
-    vy: params.speed * Math.sin(params.angle * DEG),
-    trail: [{ x: 0, y: 0 }],
-    landed: false,
-  }),
+  init: ready,
+
+  actions: [
+    {
+      id: 'fire',
+      label: 'Fire!',
+      icon: Rocket,
+      restart: true,
+      run: (_state, params) => ({
+        ...ready(),
+        vx: params.speed * Math.cos(params.angle * DEG),
+        vy: params.speed * Math.sin(params.angle * DEG),
+        trail: [{ x: 0, y: 0 }],
+        launched: true,
+      }),
+    },
+  ],
 
   step: (state, dt, params) => {
-    if (state.landed) return state
+    if (!state.launched || state.landed) return state
 
     // Semi-implicit Euler: update velocity first, then position.
     const vy = state.vy - params.gravity * dt
@@ -108,107 +132,197 @@ export default defineSimulation<ProjectileState, ProjectileParams>({
     }
     if (landed) state.trail.push({ x, y: 0 })
 
-    return { ...state, x, y, vy, landed }
+    return { ...state, x, y, vy, landed, maxY: Math.max(state.maxY, y) }
   },
 
   isFinished: (state) => state.landed,
 
+  missions: [
+    {
+      id: 'hit',
+      title: 'Hit the target at 60 m!',
+      hint: 'At 45° the ball flies farthest. Change the speed a little at a time, then Fire!',
+      check: (state) => onTarget(state),
+    },
+    {
+      id: 'high',
+      title: 'Fly higher than 30 meters',
+      hint: 'Aim steeply up (70° or more) and use a big launch speed.',
+      check: (state) => state.maxY >= 30,
+    },
+    {
+      id: 'moon',
+      title: 'Hit the target on the Moon',
+      hint: 'Set gravity to 1.6 (the Moon). Gravity is weak there, so you need much less speed!',
+      check: (state, params) => params.gravity <= 1.7 && onTarget(state),
+    },
+  ],
+
+  intro: {
+    art: bullseyeArt,
+    hook: 'Can you land the cannonball on the flag?',
+    steps: [
+      { target: 'param:angle', text: 'Aim the cannon up or down.', doIt: true },
+      { target: 'action:fire', text: 'Now fire!', doIt: true },
+    ],
+  },
+
   createRenderer: createCanvas2DRenderer<ProjectileState, ProjectileParams>({
     draw(ctx, view, state, params) {
+      const ink = themeColor('--ink')
+      const muted = themeColor('--ink-muted')
       const accent = themeColor('--accent')
-      const line = themeColor('--line')
-      const faint = themeColor('--ink-faint')
+      const highlight = themeColor('--highlight')
+      const surface = themeColor('--surface-raised')
 
-      // World → screen fit, based on the theoretical range/apex for the
-      // current parameters so the whole flight always stays in frame.
+      // World → screen: always show the target, plus the whole predicted flight.
       const sin2 = Math.sin(2 * params.angle * DEG)
-      const range = Math.max((params.speed ** 2 * sin2) / params.gravity, 5)
+      const range = Math.max((params.speed ** 2 * sin2) / params.gravity, TARGET_X + 12)
       const apex = Math.max(
         (params.speed * Math.sin(params.angle * DEG)) ** 2 / (2 * params.gravity),
-        3,
+        6,
       )
-      const margin = 32
+      const margin = 28
       const scale = Math.min(
-        (view.width - margin * 2) / (range * 1.08),
-        (view.height - margin * 2) / (apex * 1.3),
+        (view.width - margin * 2) / (range * 1.06),
+        (view.height - margin * 2 - 40) / (apex * 1.2),
       )
-      const originX = margin
+      const originX = margin + 6
       const groundY = view.height - margin
-      const toScreen = (wx: number, wy: number): [number, number] => [
-        originX + wx * scale,
-        groundY - wy * scale,
-      ]
+      const sx = (wx: number) => originX + wx * scale
+      const sy = (wy: number) => groundY - wy * scale
 
-      // Ground + 10 m distance ticks
-      ctx.strokeStyle = line
-      ctx.lineWidth = 1.5
+      // Ground: flat grass block with an ink edge.
+      ctx.fillStyle = '#8fe3a2'
+      ctx.fillRect(0, groundY, view.width, view.height - groundY)
+      ctx.strokeStyle = ink
+      ctx.lineWidth = 3
       ctx.beginPath()
       ctx.moveTo(0, groundY)
       ctx.lineTo(view.width, groundY)
       ctx.stroke()
 
-      ctx.fillStyle = faint
-      ctx.font = '11px Inter, sans-serif'
+      // Distance ticks every 10 m
+      ctx.fillStyle = '#111'
+      ctx.font = '700 12px Andika, sans-serif'
       ctx.textAlign = 'center'
-      for (let m = 10; m * scale < view.width - margin; m += 10) {
-        const [tx] = toScreen(m, 0)
+      ctx.lineWidth = 2
+      ctx.strokeStyle = '#111'
+      for (let m = 10; sx(m) < view.width - 12; m += 10) {
         ctx.beginPath()
-        ctx.moveTo(tx, groundY)
-        ctx.lineTo(tx, groundY + 5)
+        ctx.moveTo(sx(m), groundY)
+        ctx.lineTo(sx(m), groundY + 6)
         ctx.stroke()
-        ctx.fillText(`${m} m`, tx, groundY + 18)
+        ctx.fillText(`${m}`, sx(m), groundY + 19)
       }
 
-      // Trajectory trail
+      // Target: striped mat + flag at 60 m
+      const tx0 = sx(TARGET_X - TARGET_HALF)
+      const tx1 = sx(TARGET_X + TARGET_HALF)
+      const stripes = 6
+      for (let i = 0; i < stripes; i++) {
+        ctx.fillStyle = i % 2 ? '#ffffff' : '#e0455b'
+        ctx.fillRect(tx0 + ((tx1 - tx0) * i) / stripes, groundY - 6, (tx1 - tx0) / stripes, 6)
+      }
+      ctx.strokeStyle = '#111'
+      ctx.lineWidth = 2
+      ctx.strokeRect(tx0, groundY - 6, tx1 - tx0, 6)
+      const poleX = sx(TARGET_X)
+      ctx.beginPath()
+      ctx.moveTo(poleX, groundY - 6)
+      ctx.lineTo(poleX, groundY - 46)
+      ctx.stroke()
+      ctx.fillStyle = '#e0455b'
+      ctx.beginPath()
+      ctx.moveTo(poleX, groundY - 46)
+      ctx.lineTo(poleX + 22, groundY - 39)
+      ctx.lineTo(poleX, groundY - 32)
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
+
+      // Flight path
       if (params.trail && state.trail.length > 1) {
         ctx.strokeStyle = accent
-        ctx.globalAlpha = 0.45
-        ctx.lineWidth = 2
-        ctx.setLineDash([1, 6])
+        ctx.lineWidth = 3
+        ctx.setLineDash([2, 7])
         ctx.lineCap = 'round'
         ctx.beginPath()
-        state.trail.forEach((p, i) => {
-          const [px, py] = toScreen(p.x, p.y)
-          if (i === 0) ctx.moveTo(px, py)
-          else ctx.lineTo(px, py)
-        })
+        state.trail.forEach((p, i) =>
+          i === 0 ? ctx.moveTo(sx(p.x), sy(p.y)) : ctx.lineTo(sx(p.x), sy(p.y)),
+        )
         ctx.stroke()
         ctx.setLineDash([])
-        ctx.globalAlpha = 1
       }
 
-      const [bx, by] = toScreen(state.x, state.y)
+      // Cannon: barrel rotated to the launch angle, on a wheel.
+      const cx = sx(0)
+      const cy = groundY - 12
+      ctx.save()
+      ctx.translate(cx, cy)
+      ctx.rotate(-params.angle * DEG)
+      ctx.fillStyle = ink
+      ctx.strokeStyle = '#111'
+      ctx.lineWidth = 2
+      ctx.fillRect(-6, -8, 42, 16)
+      ctx.fillStyle = highlight
+      ctx.fillRect(28, -8, 8, 16)
+      ctx.strokeRect(-6, -8, 42, 16)
+      ctx.restore()
+      ctx.fillStyle = surface
+      ctx.beginPath()
+      ctx.arc(cx, cy, 11, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.lineWidth = 3
+      ctx.strokeStyle = ink
+      ctx.stroke()
 
-      // Velocity vector (hidden once landed)
-      if (!state.landed) {
+      // Velocity arrow while flying
+      const bx = state.launched ? sx(state.x) : cx + Math.cos(params.angle * DEG) * 30
+      const by = state.launched ? sy(state.y) : cy - Math.sin(params.angle * DEG) * 30
+      if (state.launched && !state.landed) {
         const vx = bx + state.vx * scale * 0.35
         const vy = by - state.vy * scale * 0.35
-        ctx.strokeStyle = faint
-        ctx.lineWidth = 1.5
+        ctx.strokeStyle = muted
+        ctx.lineWidth = 2
         ctx.beginPath()
         ctx.moveTo(bx, by)
         ctx.lineTo(vx, vy)
-        ctx.stroke()
         const heading = Math.atan2(vy - by, vx - bx)
-        ctx.beginPath()
         ctx.moveTo(vx, vy)
-        ctx.lineTo(vx - 7 * Math.cos(heading - 0.4), vy - 7 * Math.sin(heading - 0.4))
+        ctx.lineTo(vx - 8 * Math.cos(heading - 0.4), vy - 8 * Math.sin(heading - 0.4))
         ctx.moveTo(vx, vy)
-        ctx.lineTo(vx - 7 * Math.cos(heading + 0.4), vy - 7 * Math.sin(heading + 0.4))
+        ctx.lineTo(vx - 8 * Math.cos(heading + 0.4), vy - 8 * Math.sin(heading + 0.4))
         ctx.stroke()
       }
 
-      // The projectile
+      // The ball
       ctx.fillStyle = accent
+      ctx.strokeStyle = '#111'
+      ctx.lineWidth = 2.5
       ctx.beginPath()
-      ctx.arc(bx, by, 7, 0, Math.PI * 2)
+      ctx.arc(bx, by, 8, 0, Math.PI * 2)
       ctx.fill()
+      ctx.stroke()
 
-      // Landing readout
-      if (state.landed) {
-        ctx.fillStyle = faint
-        ctx.textAlign = 'center'
-        ctx.fillText(`range: ${state.x.toFixed(1)} m`, bx, by - 16)
+      // HUD + result banner
+      ctx.textAlign = 'left'
+      ctx.fillStyle = ink
+      ctx.font = '700 15px Andika, sans-serif'
+      ctx.fillText(`distance ${state.x.toFixed(1)} m · height ${state.y.toFixed(1)} m`, 12, 22)
+      ctx.textAlign = 'center'
+      ctx.font = '700 22px Fredoka, Andika, sans-serif'
+      if (!state.launched) {
+        ctx.fillText('Aim, then press Fire!', view.width / 2, view.height * 0.38)
+      } else if (state.landed) {
+        const hit = onTarget(state)
+        const off = Math.abs(state.x - TARGET_X)
+        ctx.fillStyle = hit ? themeColor('--success') : ink
+        ctx.fillText(
+          hit ? 'HIT! Right on target!' : `Missed by ${off.toFixed(1)} m — try again!`,
+          view.width / 2,
+          view.height * 0.38,
+        )
       }
     },
   }),
@@ -317,7 +431,7 @@ export default defineSimulation<ProjectileState, ProjectileParams>({
         {
           id: 'v',
           label: 'Speed',
-          color: 'oklch(0.7 0.15 200)',
+          color: 'var(--chart-2)',
           sample: (state, time) => ({ x: time, y: Math.hypot(state.vx, state.vy) }),
         },
       ],

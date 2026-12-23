@@ -9,7 +9,7 @@ export function PageLoader() {
       aria-label="Loading page"
     >
       <motion.div
-        className="border-line border-t-accent size-8 rounded-full border-2"
+        className="border-line bg-highlight shadow-brutal-sm size-8 rounded-[4px] border-2"
         animate={{ rotate: 360 }}
         transition={{ duration: 0.8, repeat: Infinity, ease: 'linear' }}
       />

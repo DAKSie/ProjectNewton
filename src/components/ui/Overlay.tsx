@@ -11,7 +11,7 @@ export function Overlay({ onClick }: OverlayProps) {
   return (
     <motion.div
       {...overlayMotion}
-      className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm"
+      className="fixed inset-0 z-50 bg-black/50"
       onClick={onClick}
       aria-hidden
     />

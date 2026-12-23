@@ -50,7 +50,7 @@ export function Dropdown({ trigger, items, align = 'left', className }: Dropdown
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="focus-ring rounded-full"
+        className="focus-ring rounded-field"
       >
         {trigger(open)}
       </button>
@@ -61,7 +61,7 @@ export function Dropdown({ trigger, items, align = 'left', className }: Dropdown
             {...popMotion}
             role="menu"
             className={cn(
-              'glass rounded-panel absolute z-40 mt-2 min-w-44 origin-top p-1.5 shadow-xl shadow-black/[0.08] dark:shadow-black/40',
+              'brutal rounded-panel absolute z-40 mt-2 min-w-44 origin-top p-1.5',
               align === 'right' ? 'right-0' : 'left-0',
             )}
           >
@@ -75,7 +75,7 @@ export function Dropdown({ trigger, items, align = 'left', className }: Dropdown
                   item.onSelect()
                 }}
                 className={cn(
-                  'rounded-field text-caption flex w-full items-center gap-2.5 px-3 py-2 text-left font-medium transition-colors',
+                  'rounded-field text-caption flex w-full items-center gap-2.5 px-3 py-2 text-left font-bold transition-colors',
                   item.danger
                     ? 'text-danger hover:bg-danger-soft'
                     : 'text-ink-muted hover:bg-accent-soft hover:text-ink',

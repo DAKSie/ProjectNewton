@@ -55,17 +55,17 @@ export function Drawer({ open, onClose, side = 'right', title, children }: Drawe
             exit={panel.hidden}
             transition={springSnappy}
             className={cn(
-              'bg-surface-raised fixed z-50 flex flex-col overflow-y-auto shadow-2xl shadow-black/25',
+              'bg-surface-raised border-line fixed z-50 flex flex-col overflow-y-auto border-[3px]',
               panel.className,
             )}
           >
-            <div className="border-line/60 sticky top-0 flex items-center justify-between gap-4 border-b bg-inherit px-5 py-4">
+            <div className="border-line sticky top-0 flex items-center justify-between gap-4 border-b-2 bg-inherit px-5 py-4">
               <h2 className="text-title">{title}</h2>
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="Close drawer"
-                className="focus-ring text-ink-faint hover:text-ink hover:bg-accent-soft flex size-8 items-center justify-center rounded-full transition-colors"
+                className="focus-ring text-ink-faint hover:text-ink hover:bg-accent-soft rounded-field flex size-8 items-center justify-center transition-colors"
               >
                 <Icon icon={X} />
               </button>

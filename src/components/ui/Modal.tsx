@@ -61,7 +61,7 @@ export function Modal({
               aria-modal="true"
               aria-label={title}
               className={cn(
-                'bg-surface-raised rounded-card border-line/60 pointer-events-auto w-full border p-6 shadow-2xl shadow-black/20',
+                'bg-surface-raised rounded-card border-line shadow-brutal-lg pointer-events-auto w-full border-[3px] p-6',
                 sizes[size],
               )}
             >
@@ -74,7 +74,7 @@ export function Modal({
                   type="button"
                   onClick={onClose}
                   aria-label="Close dialog"
-                  className="focus-ring text-ink-faint hover:text-ink hover:bg-accent-soft -mt-1 -mr-1 flex size-8 shrink-0 items-center justify-center rounded-full transition-colors"
+                  className="focus-ring text-ink-faint hover:text-ink hover:bg-accent-soft rounded-field -mt-1 -mr-1 flex size-8 shrink-0 items-center justify-center transition-colors"
                 >
                   <Icon icon={X} />
                 </button>

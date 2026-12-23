@@ -1,14 +1,14 @@
-import type { HTMLAttributes, ReactNode } from 'react'
+import type { HTMLAttributes } from 'react'
 
 import { cn } from '@/lib/utils'
 
-type CardVariant = 'glass' | 'solid' | 'outline'
+type CardVariant = 'brutal' | 'solid' | 'outline'
 type CardPadding = 'none' | 'sm' | 'md' | 'lg'
 
 const variants: Record<CardVariant, string> = {
-  glass: 'glass',
-  solid: 'bg-surface-raised border-line/60 border shadow-sm',
-  outline: 'border-line border',
+  brutal: 'brutal',
+  solid: 'bg-surface-raised border-line border-2',
+  outline: 'border-line border-2 border-dashed',
 }
 
 const paddings: Record<CardPadding, string> = {
@@ -28,10 +28,10 @@ interface CardProps extends HTMLAttributes<HTMLDivElement> {
 /**
  * Base surface for the whole design system. Every boxed piece of UI (panels,
  * modals, popovers, domain cards) builds on Card or its styles — the rounded
- * radius, border, and glass treatment are never re-declared elsewhere.
+ * radius, border, and brutal treatment are never re-declared elsewhere.
  */
 export function Card({
-  variant = 'glass',
+  variant = 'brutal',
   padding = 'md',
   interactive = false,
   className,
@@ -43,8 +43,7 @@ export function Card({
         'rounded-card relative overflow-hidden',
         variants[variant],
         paddings[padding],
-        interactive &&
-          'transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-black/[0.06] dark:hover:shadow-black/30',
+        interactive && 'pressable',
         className,
       )}
       {...props}
@@ -66,25 +65,4 @@ export function CardDescription({ className, ...props }: HTMLAttributes<HTMLPara
 
 export function CardFooter({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return <div className={cn('mt-5 flex items-center gap-3', className)} {...props} />
-}
-
-interface CardGlowProps {
-  /** Tailwind gradient fragment, e.g. "from-violet-500 to-indigo-500". */
-  gradient: string
-  className?: string
-  children?: ReactNode
-}
-
-/** Decorative corner glow used by subject/simulation cards. */
-export function CardGlow({ gradient, className }: CardGlowProps) {
-  return (
-    <div
-      aria-hidden
-      className={cn(
-        'absolute -top-16 -right-16 size-40 rounded-full bg-gradient-to-br opacity-[0.13] blur-3xl transition-all duration-500 group-hover:scale-150 group-hover:opacity-25',
-        gradient,
-        className,
-      )}
-    />
-  )
 }

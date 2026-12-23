@@ -35,12 +35,12 @@ export function Toaster() {
               animate={{ opacity: 1, x: 0, scale: 1 }}
               exit={{ opacity: 0, x: 40, scale: 0.97 }}
               transition={springSnappy}
-              className="glass rounded-panel pointer-events-auto flex items-start gap-3 p-4 shadow-xl shadow-black/[0.08] dark:shadow-black/40"
+              className="brutal rounded-panel pointer-events-auto flex items-start gap-3 p-4"
               role="status"
             >
               <Icon icon={icon} size="md" className={cn('mt-0.5', tint)} />
               <div className="min-w-0 flex-1">
-                <p className="text-caption font-semibold">{t.title}</p>
+                <p className="text-caption font-bold">{t.title}</p>
                 {t.description && (
                   <p className="text-caption text-ink-muted mt-0.5">{t.description}</p>
                 )}
@@ -49,7 +49,7 @@ export function Toaster() {
                 type="button"
                 onClick={() => dismiss(t.id)}
                 aria-label="Dismiss notification"
-                className="focus-ring text-ink-faint hover:text-ink rounded-full transition-colors"
+                className="focus-ring text-ink-faint hover:text-ink rounded-field transition-colors"
               >
                 <Icon icon={X} />
               </button>

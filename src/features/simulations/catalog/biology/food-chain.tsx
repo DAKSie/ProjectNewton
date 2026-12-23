@@ -1,3 +1,9 @@
+import foxArt from '@/assets/art/fox.svg?raw'
+import herbArt from '@/assets/art/herb.svg?raw'
+import rabbitArt from '@/assets/art/rabbit.svg?raw'
+import sunArt from '@/assets/art/sun.svg?raw'
+import { Plus } from 'lucide-react'
+
 import { createSvgRenderer } from '@/features/simulations/engine/svg'
 import { defineSimulation } from '@/features/simulations/engine/types'
 
@@ -82,12 +88,62 @@ export default defineSimulation<EcoState, EcoParams>({
     const k2 = derivatives(midPrey, midPred, params)
     const prey = Math.max(0, Math.min(500, state.prey + k2.dPrey * dt))
     const pred = Math.max(0, Math.min(500, state.pred + k2.dPred * dt))
-    return { prey, pred }
+    // Less than one animal means none left: real populations can go extinct,
+    // which the smooth Lotka–Volterra equations alone never allow.
+    return { prey: prey < 1 ? 0 : prey, pred: pred < 1 ? 0 : pred }
+  },
+
+  actions: [
+    {
+      id: 'rabbits',
+      label: '20 rabbits',
+      icon: Plus,
+      color: '#e7b77a',
+      run: (s) => ({ ...s, prey: Math.min(500, s.prey + 20) }),
+    },
+    {
+      id: 'foxes',
+      label: '5 foxes',
+      icon: Plus,
+      color: '#ff8a9a',
+      run: (s) => ({ ...s, pred: Math.min(500, s.pred + 5) }),
+    },
+  ],
+
+  missions: [
+    {
+      id: 'fox-extinct',
+      title: 'Make the foxes die out',
+      hint: 'Foxes starve when rabbits are scarce. Try slow rabbit births and lots of hungry foxes.',
+      check: (s) => s.pred === 0,
+    },
+    {
+      id: 'rabbit-boom',
+      title: 'Let the rabbits boom past 200',
+      hint: 'Rabbits explode when nothing eats them. Fewer foxes = more rabbits!',
+      check: (s) => s.prey > 200,
+    },
+    {
+      id: 'sun',
+      title: 'Find where ALL the energy comes from',
+      hint: 'Every food chain starts with something in the sky.',
+      check: (_s, _p, ctx) => ctx.selected === 'sun',
+    },
+  ],
+
+  intro: {
+    art: rabbitArt,
+    hook: 'Keep the rabbits and foxes in balance!',
+    steps: [
+      { target: 'action:rabbits', text: 'Add some rabbits.', doIt: true },
+      { target: 'stage', text: 'Watch the foxes follow the rabbits — up, then down.' },
+    ],
   },
 
   createRenderer: createSvgRenderer<EcoState, EcoParams>({
     viewBox: [0, 0, 130, 100],
-    hint: 'Scroll zoom · drag pan · hover levels',
+    // Whole scene fits the stage; zoom buttons would only cover the fox.
+    zoom: false,
 
     build(ctx) {
       ctx.setParts([
@@ -132,67 +188,55 @@ export default defineSimulation<EcoState, EcoParams>({
         ctx.el('polygon', {
           'data-part': id,
           points: `${cx - wBottom},${bottom} ${cx + wBottom},${bottom} ${cx + wTop},${top} ${cx - wTop},${top}`,
-          style: `fill:${color}`,
+          style: `fill:${color};stroke:#111;stroke-width:1.5px;vector-effect:non-scaling-stroke`,
         })
         ctx.text(label, {
           x: cx,
           y: (top + bottom) / 2 + 1.5,
           'text-anchor': 'middle',
-          style: 'fill:#ffffff;font:600 4px Inter,sans-serif',
+          style: 'fill:#111111;font:700 4px Andika,sans-serif',
         })
       })
-      ctx.el('circle', { 'data-part': 'sun', cx: 12, cy: 14, r: 8, style: 'fill:#ffca28' })
+      // Real vector art (Fluent Emoji, MIT) for the Sun, the plants, and the animals.
+      ctx.art(sunArt, { 'data-part': 'sun', x: 3, y: 4, width: 20, height: 20 })
       ctx.el('path', { d: 'M18 20 L28 34', style: 'stroke:#ffca28;stroke-width:1.5;fill:none' })
       ctx.text('Energy pyramid', {
         x: cx,
         y: 98,
         'text-anchor': 'middle',
-        style: 'fill:var(--ink-muted);font:600 4px Inter,sans-serif',
+        style: 'fill:var(--ink-muted);font:700 4px Andika,sans-serif',
       })
 
-      // ---- Live population scene (right) ----
-      const rabbit = ctx.el('circle', {
-        'data-part': 'primary',
-        cx: 84,
-        cy: 62,
-        r: 10,
-        style: 'fill:#c98a3a',
-      })
-      const fox = ctx.el('circle', {
-        'data-part': 'secondary',
-        cx: 110,
-        cy: 40,
-        r: 8,
-        style: 'fill:#d64550',
-      })
-      ctx.el('circle', { 'data-part': 'producers', cx: 84, cy: 88, r: 8, style: 'fill:#2e9e44' })
-      ctx.text('grass', {
-        x: 84,
-        y: 89,
-        'text-anchor': 'middle',
-        style: 'fill:#fff;font:600 3.5px Inter,sans-serif',
-      })
+      // ---- Live population scene (right): animals grow with their population ----
+      const rabbit = ctx.el('g', { 'data-part': 'primary' })
+      ctx.art(rabbitArt, { x: -11, y: -11, width: 22, height: 22 }, rabbit)
+      const fox = ctx.el('g', { 'data-part': 'secondary' })
+      ctx.art(foxArt, { x: -11, y: -11, width: 22, height: 22 }, fox)
+      const grass = ctx.el('g', { 'data-part': 'producers' })
+      ctx.art(herbArt, { x: 70, y: 77, width: 16, height: 16 }, grass)
+      ctx.art(herbArt, { x: 82, y: 79, width: 14, height: 14 }, grass)
+
       // Food-chain arrows (energy flows up the chain).
       ctx.el('path', {
-        d: 'M84 80 L84 73 M81 76 L84 72 L87 76',
-        style: 'stroke:var(--ink-faint);stroke-width:1;fill:none;stroke-linecap:round',
+        d: 'M84 76 L84 70 M81 73 L84 69 L87 73',
+        style: 'stroke:var(--ink);stroke-width:1.2;fill:none;stroke-linecap:round',
       })
       ctx.el('path', {
-        d: 'M92 58 L102 45 M98 45 L102 44 L102 49',
-        style: 'stroke:var(--ink-faint);stroke-width:1;fill:none;stroke-linecap:round',
+        d: 'M94 54 L101 46 M97.5 45.5 L101.5 45 L101.5 49',
+        style: 'stroke:var(--ink);stroke-width:1.2;fill:none;stroke-linecap:round',
       })
 
       const rabbitText = ctx.text('', {
-        x: 84,
-        y: 46,
-        'text-anchor': 'middle',
-        style: 'fill:var(--ink);font:600 4px Inter,sans-serif',
+        x: 98,
+        y: 80,
+        'text-anchor': 'start',
+        style: 'fill:var(--ink);font:700 4px Andika,sans-serif',
       })
       const foxText = ctx.text('', {
-        x: 110,
-        y: 26,
+        x: 104,
+        y: 14,
         'text-anchor': 'middle',
-        style: 'fill:var(--ink);font:600 4px Inter,sans-serif',
+        style: 'fill:var(--ink);font:700 4px Andika,sans-serif',
       })
 
       ctx.data.rabbit = rabbit
@@ -202,14 +246,20 @@ export default defineSimulation<EcoState, EcoParams>({
     },
 
     update(ctx, state) {
-      const rabbit = ctx.data.rabbit as SVGCircleElement | undefined
-      const fox = ctx.data.fox as SVGCircleElement | undefined
-      if (rabbit) rabbit.setAttribute('r', (4 + Math.sqrt(state.prey) * 1.4).toFixed(2))
-      if (fox) fox.setAttribute('r', (3 + Math.sqrt(state.pred) * 1.4).toFixed(2))
+      // Animal size tracks population (√ so 500 rabbits still fit); 0 = gone.
+      const rabbit = ctx.data.rabbit as SVGGElement | undefined
+      const fox = ctx.data.fox as SVGGElement | undefined
+      const size = (n: number, base: number) =>
+        n <= 0 ? 0 : Math.min(2, (base + Math.sqrt(n) * 1.4) / 10)
+      rabbit?.setAttribute('transform', `translate(84 60) scale(${size(state.prey, 4).toFixed(3)})`)
+      fox?.setAttribute('transform', `translate(104 38) scale(${size(state.pred, 3).toFixed(3)})`)
       const rabbitText = ctx.data.rabbitText as SVGTextElement | undefined
       const foxText = ctx.data.foxText as SVGTextElement | undefined
-      if (rabbitText) rabbitText.textContent = `${Math.round(state.prey)} rabbits`
-      if (foxText) foxText.textContent = `${Math.round(state.pred)} foxes`
+      if (rabbitText)
+        rabbitText.textContent =
+          state.prey === 0 ? 'no rabbits left' : `${Math.round(state.prey)} rabbits`
+      if (foxText)
+        foxText.textContent = state.pred === 0 ? 'foxes gone!' : `${Math.round(state.pred)} foxes`
     },
   }),
 

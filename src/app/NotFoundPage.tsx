@@ -5,7 +5,7 @@ import { LinkButton } from '@/components/ui'
 export default function NotFoundPage() {
   return (
     <div className="container-page flex flex-col items-center py-24 text-center">
-      <span className="glass rounded-card mb-6 flex size-16 items-center justify-center">
+      <span className="brutal rounded-card mb-6 flex size-16 items-center justify-center">
         <Compass className="text-ink-faint size-8" />
       </span>
       <p className="overline-label text-accent mb-2">404</p>

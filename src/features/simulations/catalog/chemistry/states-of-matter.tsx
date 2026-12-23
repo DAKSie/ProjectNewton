@@ -1,3 +1,4 @@
+import introArt from '@/assets/art/ice.svg?raw'
 import { createCanvas2DRenderer, fitWorld } from '@/features/simulations/engine/canvas2d'
 import {
   averageSpeed,
@@ -162,6 +163,36 @@ export default defineSimulation<MatterState, MatterParams>({
     return state
   },
 
+  missions: [
+    {
+      id: 'ice',
+      title: 'Freeze the water into ice',
+      hint: 'Water freezes at 273 K (that is 0 °C). Bring the temperature below it.',
+      check: (_s, p) => p.substance === 'water' && p.temperature < SUBSTANCES.water!.melt,
+    },
+    {
+      id: 'boil-nitrogen',
+      title: 'Boil liquid nitrogen',
+      hint: 'Pick nitrogen. It boils at just 77 K — colder than any freezer!',
+      check: (_s, p) => p.substance === 'nitrogen' && p.temperature >= SUBSTANCES.nitrogen!.boil,
+    },
+    {
+      id: 'liquid-oxygen',
+      title: 'Turn oxygen into a liquid',
+      hint: 'Pick oxygen. It is a liquid only between 54 K and 90 K.',
+      check: (_s, p) =>
+        p.substance === 'oxygen' && phaseOf(p.temperature, SUBSTANCES.oxygen!) === 'liquid',
+    },
+  ],
+
+  intro: {
+    art: introArt,
+    hook: 'Can you melt ice and boil water?',
+    steps: [
+      { target: 'param:temperature', text: 'Heat it up and watch the particles.', doIt: true },
+    ],
+  },
+
   createRenderer: createCanvas2DRenderer<MatterState, MatterParams>({
     draw(ctx, view, state, params) {
       const substance = SUBSTANCES[params.substance] ?? SUBSTANCES.water!
@@ -193,12 +224,12 @@ export default defineSimulation<MatterState, MatterParams>({
 
       // Readout
       ctx.fillStyle = ink
-      ctx.font = '600 14px Inter, sans-serif'
+      ctx.font = '600 14px Andika, sans-serif'
       ctx.textAlign = 'left'
       const label = phase.charAt(0).toUpperCase() + phase.slice(1)
       ctx.fillText(`${substance.name} — ${label}`, fit.toX(0), fit.toY(WORLD_H) - 12)
       ctx.fillStyle = faint
-      ctx.font = '12px Inter, sans-serif'
+      ctx.font = '12px Andika, sans-serif'
       ctx.textAlign = 'right'
       ctx.fillText(
         `${params.temperature} K · melts ${substance.melt} K · boils ${substance.boil} K`,

@@ -1,3 +1,5 @@
+import sunArt from '@/assets/art/sun.svg?raw'
+import seedlingArt from '@/assets/art/seedling.svg?raw'
 import { createSvgRenderer, type SvgContext } from '@/features/simulations/engine/svg'
 import { defineSimulation } from '@/features/simulations/engine/types'
 
@@ -26,15 +28,17 @@ interface Stream {
 }
 
 /** Individual 0–1 factors; the reaction runs at the minimum of the three. */
-function factors(params: PhotoParams) {
+export function factors(params: PhotoParams) {
   const lightF = Math.min(1, (params.light / 100) * 1.35)
   const co2F = Math.min(1, (params.co2 / 100) * 1.35)
-  // Enzyme-controlled: peaks near 28 °C, denatures toward 45 °C.
-  const tempF = Math.max(0, 1 - ((params.temperature - 28) / 16) ** 2)
+  // Enzyme-controlled: slow but nonzero when cold, peaks near 28 °C, then
+  // falls steeply as enzymes denature toward 45 °C (asymmetric, like real curves).
+  const dT = params.temperature - 28
+  const tempF = Math.max(0, 1 - (dT / (dT < 0 ? 30 : 17)) ** 2)
   return { lightF, co2F, tempF }
 }
 
-function computeRate(params: PhotoParams): number {
+export function computeRate(params: PhotoParams): number {
   const { lightF, co2F, tempF } = factors(params)
   return Math.min(lightF, co2F) * tempF
 }
@@ -120,9 +124,41 @@ export default defineSimulation<PhotoState, PhotoParams>({
     return { rate, glucose: state.glucose + rate * dt }
   },
 
+  missions: [
+    {
+      id: 'light-limited',
+      title: 'Make light the thing that slows the leaf down',
+      hint: 'Turn the light down until it runs out before the CO₂ does.',
+      check: (_s, p) => limitingFactor(p) === 'light' && computeRate(p) > 0,
+    },
+    {
+      id: 'full-speed',
+      title: 'Run the leaf at full speed (95%+)',
+      hint: 'Give it plenty of light AND CO₂, and keep it warm but not hot (about 28 °C).',
+      check: (_s, p) => computeRate(p) >= 0.95,
+    },
+    {
+      id: 'overheat',
+      title: 'Overheat the leaf until it stops',
+      hint: 'Enzymes break when it gets too hot. Push the temperature all the way up.',
+      check: (_s, p) => p.temperature >= 40 && computeRate(p) === 0,
+    },
+  ],
+
+  intro: {
+    art: seedlingArt,
+    hook: 'Feed a leaf with sunlight!',
+    steps: [
+      { target: 'param:light', text: 'Turn the light up or down.', doIt: true },
+      {
+        target: 'stage',
+        text: 'The slowest ingredient sets the speed — it is named at the bottom.',
+      },
+    ],
+  },
+
   createRenderer: createSvgRenderer<PhotoState, PhotoParams>({
     viewBox: [0, 0, 130, 100],
-    hint: 'Scroll zoom · drag pan · hover parts',
 
     build(ctx) {
       ctx.setParts([
@@ -158,23 +194,9 @@ export default defineSimulation<PhotoState, PhotoParams>({
         },
       ])
 
-      // Sun with rays
+      // The Sun (vector art)
       const sun = ctx.el('g', { 'data-part': 'sun' })
-      ctx.el('circle', { cx: 18, cy: 20, r: 11, style: 'fill:#ffca28' }, sun)
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2
-        ctx.el(
-          'line',
-          {
-            x1: 18 + Math.cos(a) * 13,
-            y1: 20 + Math.sin(a) * 13,
-            x2: 18 + Math.cos(a) * 18,
-            y2: 20 + Math.sin(a) * 18,
-            style: 'stroke:#ffca28;stroke-width:2;stroke-linecap:round',
-          },
-          sun,
-        )
-      }
+      ctx.art(sunArt, { x: 3, y: 5, width: 30, height: 30 }, sun)
 
       // Leaf blade
       ctx.el('ellipse', {
@@ -183,7 +205,7 @@ export default defineSimulation<PhotoState, PhotoParams>({
         cy: 44,
         rx: 36,
         ry: 22,
-        style: 'fill:#43a047',
+        style: 'fill:#43a047;stroke:#111;stroke-width:2px;vector-effect:non-scaling-stroke',
       })
       ctx.el('path', { d: 'M40 44 H110', style: 'stroke:#2e7d32;stroke-width:1.5;fill:none' })
       for (let i = -2; i <= 2; i++) {
@@ -273,12 +295,12 @@ export default defineSimulation<PhotoState, PhotoParams>({
       ctx.data.rateText = ctx.text('', {
         x: 4,
         y: 92,
-        style: 'fill:var(--ink);font:600 5px Inter,sans-serif',
+        style: 'fill:var(--ink);font:600 5px Andika,sans-serif',
       })
       ctx.data.limitText = ctx.text('', {
         x: 4,
         y: 98,
-        style: 'fill:var(--ink-muted);font:400 4.2px Inter,sans-serif',
+        style: 'fill:var(--ink-muted);font:400 4.2px Andika,sans-serif',
       })
     },
 
@@ -364,8 +386,9 @@ export default defineSimulation<PhotoState, PhotoParams>({
         chemistry.
       </p>
       <p>
-        <strong>Watch for:</strong> at 0% light or 0 °C the rate is zero no matter what else is set
-        — a clear demonstration that all inputs are required.
+        <strong>Watch for:</strong> at 0% light or 0% CO₂ the rate is zero no matter what else is
+        set — a clear demonstration that all inputs are required. Near 0 °C the rate is slow but not
+        zero: cold enzymes still work, just sluggishly.
       </p>
     </>
   ),

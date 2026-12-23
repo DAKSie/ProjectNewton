@@ -32,6 +32,39 @@ export const simulations: SimulationEntry[] = [
     difficulty: 'beginner',
     load: () => import('@/features/simulations/catalog/projectile-motion'),
   },
+  {
+    id: 'pendulum',
+    subjectId: 'physics',
+    title: 'Simple Pendulum',
+    summary:
+      'Swing a pendulum, measure its period live, and find out when T = 2π√(L/g) stops telling the truth.',
+    difficulty: 'beginner',
+    load: () => import('@/features/simulations/catalog/physics/pendulum'),
+  },
+  {
+    id: 'circuits',
+    subjectId: 'physics',
+    title: 'Circuit Builder',
+    summary: 'Flip the switch, add batteries and bulbs, and see how electricity really flows.',
+    difficulty: 'beginner',
+    load: () => import('@/features/simulations/catalog/physics/circuits'),
+  },
+  {
+    id: 'forces',
+    subjectId: 'physics',
+    title: 'Forces & Friction',
+    summary: 'Push a heavy crate across ice, wood, and carpet — and feel friction fight back.',
+    difficulty: 'beginner',
+    load: () => import('@/features/simulations/catalog/physics/forces'),
+  },
+  {
+    id: 'sink-float',
+    subjectId: 'physics',
+    title: 'Sink or Float',
+    summary: 'Drop an apple, an egg, or an anchor into water, oil, or honey — then explain why.',
+    difficulty: 'beginner',
+    load: () => import('@/features/simulations/catalog/physics/sink-float'),
+  },
 
   /* ---- Chemistry ---- */
   {
@@ -143,6 +176,75 @@ export const simulations: SimulationEntry[] = [
       'Explore the 10% energy rule and watch a rabbit–fox population cycle rise and crash in a live predator–prey model.',
     difficulty: 'intermediate',
     load: () => import('@/features/simulations/catalog/biology/food-chain'),
+  },
+
+  /* ---- Earth Science ---- */
+  {
+    id: 'planetary-orbits',
+    subjectId: 'earth-science',
+    title: 'Planetary Orbits',
+    summary:
+      'Launch a planet around the Sun and watch Kepler’s three laws emerge from gravity alone — ellipses, equal areas, and T² = a³.',
+    difficulty: 'intermediate',
+    load: () => import('@/features/simulations/catalog/earth-science/planetary-orbits'),
+  },
+  {
+    id: 'moon-phases',
+    subjectId: 'earth-science',
+    title: 'Moon Phases',
+    summary: 'Move the Moon around Earth and watch it change from new to full — and see why.',
+    difficulty: 'beginner',
+    load: () => import('@/features/simulations/catalog/earth-science/moon-phases'),
+  },
+  {
+    id: 'seasons',
+    subjectId: 'earth-science',
+    title: 'Seasons',
+    summary: 'Spin through the year and discover what really makes summer and winter.',
+    difficulty: 'intermediate',
+    load: () => import('@/features/simulations/catalog/earth-science/seasons'),
+  },
+  {
+    id: 'water-cycle',
+    subjectId: 'earth-science',
+    title: 'Water Cycle',
+    summary: 'Heat the sea, blow the clouds, and make rain, snow — and a rainbow.',
+    difficulty: 'beginner',
+    load: () => import('@/features/simulations/catalog/earth-science/water-cycle'),
+  },
+
+  /* ---- Math ---- */
+  {
+    id: 'fractions',
+    subjectId: 'math',
+    title: 'Fraction Pizza',
+    summary: 'Slice pizzas, fill bars, and walk the number line to see what fractions really mean.',
+    difficulty: 'beginner',
+    load: () => import('@/features/simulations/catalog/math/fractions'),
+  },
+  {
+    id: 'multiplication',
+    subjectId: 'math',
+    title: 'Times Tables',
+    summary: 'Line up apples in rows and columns and watch multiplication appear.',
+    difficulty: 'beginner',
+    load: () => import('@/features/simulations/catalog/math/multiplication'),
+  },
+  {
+    id: 'graphing',
+    subjectId: 'math',
+    title: 'Graphing Lines',
+    summary: 'Tip and slide a line on a grid until it hits the target — and learn y = mx + b.',
+    difficulty: 'intermediate',
+    load: () => import('@/features/simulations/catalog/math/graphing'),
+  },
+  {
+    id: 'probability',
+    subjectId: 'math',
+    title: 'Dice & Chance',
+    summary: 'Roll the dice hundreds of times and watch luck turn into a pattern.',
+    difficulty: 'intermediate',
+    load: () => import('@/features/simulations/catalog/math/probability'),
   },
 ]
 

@@ -1,3 +1,6 @@
+import testTubeArt from '@/assets/art/test-tube.svg?raw'
+import { Droplet, Droplets } from 'lucide-react'
+
 import { createCanvas2DRenderer } from '@/features/simulations/engine/canvas2d'
 import { themeColor } from '@/features/simulations/engine/theme'
 import { defineSimulation } from '@/features/simulations/engine/types'
@@ -10,6 +13,19 @@ import { defineSimulation } from '@/features/simulations/engine/types'
 
 const ACID_VOLUME_L = 0.025 // 25 mL of acid in the flask
 const MAX_BASE_ML = 50
+const DROP_ML = 0.05 // one burette drop
+
+/** Volume of base (mL) that exactly neutralizes the acid. */
+export function equivalenceMl(acidConc: number, baseConc: number): number {
+  return (acidConc * ACID_VOLUME_L * 1000) / baseConc
+}
+
+function addBase(state: TitrationState, params: TitrationParams, ml: number): TitrationState {
+  state.baseAdded = Math.min(state.baseAdded + ml, MAX_BASE_ML)
+  state.pH = computePH(params.acidConc, params.baseConc, state.baseAdded)
+  state.drops.push({ y: 0, v: 0 })
+  return state
+}
 
 interface TitrationState {
   baseAdded: number // mL
@@ -25,14 +41,20 @@ type TitrationParams = {
   indicator: string
 }
 
-function computePH(acidConc: number, baseConc: number, baseAddedMl: number): number {
+const KW = 1e-14
+
+export function computePH(acidConc: number, baseConc: number, baseAddedMl: number): number {
   const molesH = acidConc * ACID_VOLUME_L
   const molesOH = baseConc * (baseAddedMl / 1000)
   const totalVolume = ACID_VOLUME_L + baseAddedMl / 1000
-  const diff = molesH - molesOH
-  if (diff > 1e-12) return -Math.log10(diff / totalVolume)
-  if (diff < -1e-12) return 14 + Math.log10(-diff / totalVolume)
-  return 7
+  // Charge balance with water autoionization: [H⁺] − Kw/[H⁺] = excess strong acid.
+  // Exact and monotonic through equivalence (pH 7 exactly at equivalence).
+  const excess = (molesH - molesOH) / totalVolume
+  const h =
+    excess >= 0
+      ? (excess + Math.sqrt(excess * excess + 4 * KW)) / 2
+      : (2 * KW) / (-excess + Math.sqrt(excess * excess + 4 * KW)) // stable form for base excess
+  return -Math.log10(h)
 }
 
 /** Universal indicator color scale (red → green → violet). */
@@ -83,12 +105,12 @@ export default defineSimulation<TitrationState, TitrationParams>({
     {
       kind: 'slider',
       id: 'dripRate',
-      label: 'Drip rate',
-      min: 0.2,
+      label: 'Tap (0 = closed)',
+      min: 0,
       max: 5,
       step: 0.1,
       unit: 'mL/s',
-      defaultValue: 1.5,
+      defaultValue: 1,
     },
     {
       kind: 'select',
@@ -105,7 +127,8 @@ export default defineSimulation<TitrationState, TitrationParams>({
       ],
     },
   ],
-  resetOnParamChange: true,
+  // New solutions mean a fresh flask; the tap and indicator change live.
+  resetOnParamChange: ['acidConc', 'baseConc'],
 
   init: (params) => ({
     baseAdded: 0,
@@ -120,7 +143,7 @@ export default defineSimulation<TitrationState, TitrationParams>({
 
     // Cosmetic droplets, spawned in proportion to the drip rate.
     state.dropTimer -= dt
-    if (state.dropTimer <= 0 && state.baseAdded < MAX_BASE_ML) {
+    if (params.dripRate > 0 && state.dropTimer <= 0 && state.baseAdded < MAX_BASE_ML) {
       state.drops.push({ y: 0, v: 0 })
       state.dropTimer = 0.45 / params.dripRate
     }
@@ -133,6 +156,55 @@ export default defineSimulation<TitrationState, TitrationParams>({
   },
 
   isFinished: (state) => state.baseAdded >= MAX_BASE_ML,
+
+  actions: [
+    {
+      id: 'drop',
+      label: '1 drop',
+      icon: Droplet,
+      run: (s, p) => addBase(s, p, DROP_ML),
+    },
+    {
+      id: 'ml',
+      label: '1 mL',
+      icon: Droplets,
+      run: (s, p) => addBase(s, p, 1),
+    },
+  ],
+
+  missions: [
+    {
+      id: 'pink',
+      title: 'Turn the flask pink',
+      hint: 'Choose phenolphthalein. It is colorless in acid and turns pink once there is extra base.',
+      check: (s, p) => p.indicator === 'phenolphthalein' && s.pH >= 8.2,
+    },
+    {
+      id: 'endpoint',
+      title: 'Hit the end point: pink with at most 2 extra drops',
+      hint: 'Close the tap (0) before the pink point, then add one drop at a time like a real chemist.',
+      check: (s, p) =>
+        p.indicator === 'phenolphthalein' &&
+        p.dripRate === 0 &&
+        s.pH >= 8.2 &&
+        s.baseAdded - equivalenceMl(p.acidConc, p.baseConc) <= 2 * DROP_ML + 1e-9,
+    },
+    {
+      id: 'strong',
+      title: 'Neutralize the strongest acid (1.0 M)',
+      hint: '1.0 M acid needs lots of base. Make the base stronger so it fits in the 50 mL burette.',
+      check: (s, p) => p.acidConc >= 0.95 && s.pH >= 7,
+    },
+  ],
+
+  intro: {
+    art: testTubeArt,
+    hook: 'Turn the flask pink — but not one drop too many!',
+    steps: [
+      { target: 'param:indicator', text: 'Pick phenolphthalein, the pink-maker.', doIt: true },
+      { target: 'action:drop', text: 'Add base one drop at a time.', doIt: true },
+    ],
+  },
 
   createRenderer: createCanvas2DRenderer<TitrationState, TitrationParams>({
     draw(ctx, view, state, params) {
@@ -157,6 +229,17 @@ export default defineSimulation<TitrationState, TitrationParams>({
       ctx.fillStyle = 'oklch(0.6 0.15 255 / 45%)'
       const levelH = (buretteBottom - 12) * remaining
       ctx.fillRect(cx - buretteHalf + 2, buretteBottom - 2 - levelH, buretteHalf * 2 - 4, levelH)
+
+      // Stopcock: green when the tap is open, red when closed.
+      ctx.fillStyle = params.dripRate > 0 ? '#2e9e44' : '#e0455b'
+      ctx.strokeStyle = '#111'
+      ctx.lineWidth = 2
+      ctx.fillRect(cx - 14, buretteBottom - 6, 28, 8)
+      ctx.strokeRect(cx - 14, buretteBottom - 6, 28, 8)
+      ctx.fillStyle = faint
+      ctx.font = '700 12px Andika, sans-serif'
+      ctx.textAlign = 'left'
+      ctx.fillText(params.dripRate > 0 ? 'tap open' : 'tap closed', cx + 20, buretteBottom)
 
       // Falling drops
       ctx.fillStyle = 'oklch(0.6 0.15 255 / 80%)'
@@ -194,13 +277,13 @@ export default defineSimulation<TitrationState, TitrationParams>({
 
       // Readouts
       ctx.fillStyle = ink
-      ctx.font = '600 22px Inter, sans-serif'
+      ctx.font = '600 22px Andika, sans-serif'
       ctx.textAlign = 'left'
       ctx.fillText(`pH ${state.pH.toFixed(2)}`, 20, 34)
       ctx.fillStyle = faint
-      ctx.font = '12px Inter, sans-serif'
+      ctx.font = '12px Andika, sans-serif'
       ctx.fillText(`base added: ${state.baseAdded.toFixed(1)} mL`, 20, 54)
-      const equivalence = (params.acidConc * ACID_VOLUME_L * 1000) / params.baseConc
+      const equivalence = equivalenceMl(params.acidConc, params.baseConc)
       if (equivalence <= MAX_BASE_ML) {
         ctx.fillText(`equivalence at ${equivalence.toFixed(1)} mL`, 20, 70)
       }

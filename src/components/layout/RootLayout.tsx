@@ -6,15 +6,15 @@ import { Navbar } from '@/components/layout/Navbar'
 import { PageLoader, Toaster } from '@/components/ui'
 
 /**
- * Application shell shared by every route: fixed glass navbar, page content
+ * Application shell shared by every route: fixed navbar, page content
  * (with a Suspense boundary for lazy route chunks), and footer.
  */
 export function RootLayout() {
   return (
     <div className="flex min-h-dvh flex-col">
       <Navbar />
-      {/* pt offsets the floating fixed navbar */}
-      <main className="flex-1 pt-24">
+      {/* pt offsets the fixed navbar */}
+      <main className="flex-1 pt-16">
         <Suspense fallback={<PageLoader />}>
           <Outlet />
         </Suspense>

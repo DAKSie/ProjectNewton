@@ -1,3 +1,8 @@
+import intestineArt from '@/assets/art/organ-intestine.svg?raw'
+import liverArt from '@/assets/art/organ-liver.svg?raw'
+import organLungsArt from '@/assets/art/organ-lungs.svg?raw'
+import stomachArt from '@/assets/art/organ-stomach.svg?raw'
+import lungsArt from '@/assets/art/lungs.svg?raw'
 import { createSvgRenderer, type SvgContext } from '@/features/simulations/engine/svg'
 import { defineSimulation } from '@/features/simulations/engine/types'
 
@@ -59,12 +64,13 @@ function buildCirculatory(ctx: SvgContext): Flow {
       id: 'arteries',
       label: 'Arteries',
       description:
-        'Thick, muscular vessels that carry blood away from the heart under high pressure.',
+        'Carry blood AWAY from the heart under high pressure. Most carry oxygen-rich blood — but the pulmonary artery carries oxygen-poor blood to the lungs.',
     },
     {
       id: 'veins',
       label: 'Veins',
-      description: 'Carry blood back to the heart at low pressure; valves stop backflow.',
+      description:
+        'Carry blood BACK to the heart at low pressure; valves stop backflow. The pulmonary veins bring oxygen-rich blood home from the lungs.',
     },
     {
       id: 'body',
@@ -73,61 +79,94 @@ function buildCirculatory(ctx: SvgContext): Flow {
         'Capillaries here release O₂ to cells and collect CO₂ — blood turns from red back to blue.',
     },
   ])
-  // Pulmonary loop (to lungs) and systemic loop (to body).
-  ctx.el('ellipse', {
-    'data-part': 'veins',
-    cx: 36,
-    cy: 52,
-    rx: 15,
-    ry: 26,
-    style: 'fill:none;stroke:#4f74c4;stroke-width:3',
-  })
-  ctx.el('ellipse', {
-    'data-part': 'arteries',
-    cx: 64,
-    cy: 96,
-    rx: 17,
-    ry: 46,
-    style: 'fill:none;stroke:#c94141;stroke-width:3',
-  })
-  ctx.el('g', { 'data-part': 'lungs' })
-  ctx.el('path', {
-    'data-part': 'lungs',
-    d: 'M22 30 q-8 4 -6 16 q2 8 8 5 Z',
-    style: 'fill:#e59aa6',
-  })
-  ctx.el('path', {
-    'data-part': 'lungs',
-    d: 'M50 30 q8 4 6 16 q-2 8 -8 5 Z',
-    style: 'fill:#e59aa6',
-  })
-  ctx.el('path', {
+  /*
+   * The textbook double circulation, drawn as a figure-8. Blue = oxygen-poor,
+   * red = oxygen-rich. Arteries leave the heart (the pulmonary artery is BLUE),
+   * veins return to it (the pulmonary vein is RED) — color is about oxygen,
+   * not vessel type. Blood changes color in the lungs and in the body.
+   */
+  const ink = 'stroke:#111;stroke-width:2px;vector-effect:non-scaling-stroke;stroke-linejoin:round'
+  const vessel = (part: string, d: string, color: string) =>
+    ctx.el('path', {
+      'data-part': part,
+      d,
+      style: `fill:none;stroke:${color};stroke-width:4.5;stroke-linecap:round`,
+    })
+  const BLUE = '#4f74c4'
+  const RED = '#d93a4a'
+
+  // Lungs (top) and body tissues (bottom)
+  // Lungs: real medical vector art (Health Icons, CC0), colored and outlined.
+  const lungs = ctx.el('g', { 'data-part': 'lungs' })
+  ctx.art(
+    organLungsArt,
+    {
+      x: 22,
+      y: 2,
+      width: 56,
+      height: 56,
+      style:
+        'color:#f29aa8;stroke:#111;stroke-width:1px;vector-effect:non-scaling-stroke;paint-order:stroke',
+    },
+    lungs,
+  )
+  ctx.el('rect', {
     'data-part': 'body',
-    d: 'M74 128 q10 4 8 16 q-2 8 -10 4 Z',
-    style: 'fill:var(--accent-soft);stroke:var(--line)',
+    x: 22,
+    y: 122,
+    width: 56,
+    height: 26,
+    rx: 8,
+    style: `fill:var(--accent-soft);${ink}`,
   })
+  const label = (text: string, x: number, y: number) =>
+    ctx.text(text, {
+      x,
+      y,
+      'text-anchor': 'middle',
+      style: 'fill:var(--ink);font:700 5px Andika,sans-serif',
+    })
+  label('lungs', 50, 9)
+  label('body', 50, 138)
+
+  // Vessels: pulmonary artery (blue, up), pulmonary vein (red, down),
+  // aorta & arteries (red, down to body), veins (blue, back up).
+  vessel('arteries', 'M44 70 C40 58 36 52 36 44', BLUE)
+  vessel('veins', 'M64 44 C64 52 60 58 56 70', RED)
+  vessel('arteries', 'M58 92 C66 100 70 110 70 122', RED)
+  vessel('veins', 'M30 122 C30 108 36 96 42 88', BLUE)
+  label('O₂ in', 50, 52)
+  label('O₂ out', 50, 117)
+
+  // Heart: right side (your left) pumps oxygen-poor blood, left side oxygen-rich.
   const heart = ctx.el('g', { 'data-part': 'heart' })
   ctx.el(
     'path',
-    {
-      d: 'M50 66 C 45 58, 35 61, 37 71 C 39 82, 50 88, 50 88 C 50 88, 61 82, 63 71 C 65 61, 55 58, 50 66 Z',
-      style: 'fill:#d64550',
-    },
+    { d: 'M50 72 C46 64 35 66 36 76 C37 85 46 90 50 94 Z', style: `fill:${BLUE};${ink}` },
+    heart,
+  )
+  ctx.el(
+    'path',
+    { d: 'M50 72 C54 64 65 66 64 76 C63 85 54 90 50 94 Z', style: `fill:${RED};${ink}` },
     heart,
   )
   ctx.data.heart = heart
 
-  const dots = makeDots(ctx, 24, '#c94141')
-  dots.forEach((d, i) => d.setAttribute('style', `fill:${i % 2 ? '#4f74c4' : '#c94141'}`))
+  // One continuous circuit for the moving blood cells (not drawn).
+  const circuit = ctx.el('path', {
+    d: 'M30 122 C30 108 36 96 42 88 L44 70 C40 58 36 52 36 44 C36 24 64 24 64 44 C64 52 60 58 56 70 L58 92 C66 100 70 110 70 122 C70 142 30 142 30 122 Z',
+    style: 'fill:none;stroke:none',
+  })
+  const length = circuit.getTotalLength()
+  const dots = makeDots(ctx, 16, RED, 1.9)
+  dots.forEach((d) => d.setAttribute('style', `fill:${RED};${ink}`))
   return {
     dots,
     at: (t, i) => {
-      const onPulmonary = i % 2 === 0
-      const phase = t * 0.5 + i / 12
-      const a = phase * Math.PI * 2
-      return onPulmonary
-        ? [36 + Math.cos(a) * 15, 52 + Math.sin(a) * 26]
-        : [64 + Math.cos(a) * 17, 96 + Math.sin(a) * 46]
+      const p = circuit.getPointAtLength(((((t * 0.1 + i / 16) % 1) + 1) % 1) * length)
+      // Left half of the figure carries oxygen-poor blood, right half oxygen-rich.
+      dots[i]!.style.fill = p.x < 50 ? BLUE : RED
+      return [p.x, p.y]
     },
   }
 }
@@ -155,15 +194,15 @@ function buildRespiratory(ctx: SvgContext): Flow {
       description: 'A dome of muscle that flattens to pull air in and relaxes to push it out.',
     },
   ])
-  ctx.el('path', {
+  // Lungs with their trachea and bronchi: Health Icons (CC0) vector art.
+  ctx.art(organLungsArt, {
     'data-part': 'lungs',
-    d: 'M46 44 q-26 4 -22 46 q2 16 20 12 q8 -2 8 -14 V44 Z',
-    style: 'fill:#e59aa6',
-  })
-  ctx.el('path', {
-    'data-part': 'lungs',
-    d: 'M54 44 q26 4 22 46 q-2 16 -20 12 q-8 -2 -8 -14 V44 Z',
-    style: 'fill:#e59aa6',
+    x: 18,
+    y: 38,
+    width: 64,
+    height: 64,
+    style:
+      'color:#f29aa8;stroke:#111;stroke-width:1px;vector-effect:non-scaling-stroke;paint-order:stroke',
   })
   ctx.el('rect', {
     'data-part': 'airway',
@@ -172,12 +211,16 @@ function buildRespiratory(ctx: SvgContext): Flow {
     width: 4,
     height: 36,
     rx: 2,
-    style: 'fill:#c0c7d0',
+    style: 'fill:#c0c7d0;stroke:#111;stroke-width:1.5px;vector-effect:non-scaling-stroke',
   })
-  ctx.el('path', {
+  // Tap zone for the windpipe and bronchi drawn inside the lungs art.
+  ctx.el('rect', {
     'data-part': 'airway',
-    d: 'M50 40 L 36 54 M50 40 L 64 54',
-    style: 'fill:none;stroke:#c0c7d0;stroke-width:3;stroke-linecap:round',
+    x: 46,
+    y: 42,
+    width: 8,
+    height: 16,
+    style: 'fill:transparent',
   })
   const alveoli: Array<[number, number]> = [
     [34, 88],
@@ -251,27 +294,39 @@ function buildDigestive(ctx: SvgContext): Flow {
     rx: 3,
     style: 'fill:#d99',
   })
-  ctx.el('path', {
+  // Liver and stomach: Health Icons (CC0) vector art, colored and outlined.
+  ctx.art(liverArt, {
     'data-part': 'liver',
-    d: 'M28 48 q16 -6 26 -2 q0 8 -8 10 q-12 3 -20 -2 q-2 -4 2 -6 Z',
-    style: 'fill:#8a4b2b',
+    x: 22,
+    y: 38,
+    width: 34,
+    height: 34,
+    style:
+      'color:#9a4f2c;stroke:#111;stroke-width:1px;vector-effect:non-scaling-stroke;paint-order:stroke',
   })
-  ctx.el('path', {
+  ctx.art(stomachArt, {
     'data-part': 'stomach',
-    d: 'M52 46 q16 0 14 16 q-2 12 -16 9 q-10 -3 -5 -14 q3 -8 7 -11 Z',
-    style: 'fill:#e0a458',
+    x: 46,
+    y: 42,
+    width: 28,
+    height: 28,
+    style:
+      'color:#f0b45c;stroke:#111;stroke-width:1px;vector-effect:non-scaling-stroke;paint-order:stroke',
   })
   ctx.el('path', {
     'data-part': 'large-intestine',
     d: 'M30 78 v26 q0 10 10 10 h20 q10 0 10 -10 v-26',
     style: 'fill:none;stroke:#c98a3a;stroke-width:6;stroke-linecap:round',
   })
-  ctx.el('path', {
+  ctx.art(intestineArt, {
     'data-part': 'small-intestine',
-    d: 'M42 86 q10 -5 10 5 q0 10 -10 5 q-10 -5 0 -10 q10 -5 10 5 q0 10 -10 5 q-6 -3 -4 -8',
-    style: 'fill:none;stroke:#e6b566;stroke-width:3.5;stroke-linecap:round',
+    x: 36,
+    y: 76,
+    width: 28,
+    height: 28,
+    style:
+      'color:#f2c374;stroke:#111;stroke-width:1px;vector-effect:non-scaling-stroke;paint-order:stroke',
   })
-
   const path: Array<[number, number]> = [
     [50, 8],
     [50, 44],
@@ -451,10 +506,39 @@ export default defineSimulation<SystemsState, SystemsParams>({
   init: () => ({ alive: true }),
   step: (state) => state,
 
+  missions: [
+    {
+      id: 'heart',
+      title: 'Circulatory system: find the pump',
+      hint: 'Choose “Circulatory”, then press the part that pushes blood around.',
+      check: (_s, p, ctx) => p.system === 'circulatory' && ctx.selected === 'heart',
+    },
+    {
+      id: 'ribs',
+      title: 'Find the bones that guard your heart and lungs',
+      hint: 'Choose “Skeletal” and look at the chest — they curve around like a cage.',
+      check: (_s, p, ctx) => p.system === 'skeletal' && ctx.selected === 'ribs',
+    },
+    {
+      id: 'cord',
+      title: 'Find the body’s message highway',
+      hint: 'Choose “Nervous”. It runs from the brain down the middle of your back.',
+      check: (_s, p, ctx) => p.system === 'nervous' && ctx.selected === 'cord',
+    },
+  ],
+
+  intro: {
+    art: lungsArt,
+    hook: 'See how your body’s systems work!',
+    steps: [
+      { target: 'param:system', text: 'Switch to another body system.', doIt: true },
+      { target: 'stage', text: 'Press a part to learn its job.', doIt: true },
+    ],
+  },
+
   createRenderer: createSvgRenderer<SystemsState, SystemsParams>({
     viewBox: [0, 0, 100, 165],
     key: (params) => params.system,
-    hint: 'Scroll zoom · drag pan · hover structures',
 
     build(ctx, params) {
       const builder = BUILDERS[params.system] ?? buildCirculatory

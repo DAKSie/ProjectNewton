@@ -318,7 +318,7 @@ export default function DesignSystemPage() {
           <Dropdown
             align="left"
             trigger={() => (
-              <span className="glass text-caption inline-flex h-10 items-center gap-2 rounded-full px-4 font-medium">
+              <span className="brutal text-caption rounded-field inline-flex h-10 items-center gap-2 px-4 font-bold">
                 Run actions
                 <Icon icon={MoreHorizontal} />
               </span>
@@ -346,7 +346,7 @@ export default function DesignSystemPage() {
             ]}
           />
           <Tooltip content="Tooltips work on hover and keyboard focus" side="right">
-            <span className="glass text-caption inline-flex h-10 items-center gap-2 rounded-full px-4 font-medium">
+            <span className="brutal text-caption rounded-field inline-flex h-10 items-center gap-2 px-4 font-bold">
               <Icon icon={Info} />
               Hover me
             </span>
